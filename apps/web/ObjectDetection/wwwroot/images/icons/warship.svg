@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <!-- Hull -->
+  <path d="M10 62 Q50 70 90 62 L82 75 Q50 82 18 75 Z" fill="#475569"/>
+  <!-- Superstructure -->
+  <rect x="30" y="45" width="40" height="18" rx="2" fill="#64748B"/>
+  <!-- Bridge tower -->
+  <rect x="42" y="32" width="16" height="15" rx="2" fill="#94A3B8"/>
+  <!-- Radar/mast -->
+  <line x1="50" y1="32" x2="50" y2="20" stroke="#CBD5E1" stroke-width="2"/>
+  <line x1="42" y1="24" x2="58" y2="24" stroke="#CBD5E1" stroke-width="2"/>
+  <!-- Gun barrel -->
+  <rect x="65" y="50" width="18" height="4" rx="2" fill="#94A3B8"/>
+  <!-- Bow -->
+  <path d="M10 62 L5 68 Q50 78 90 62" stroke="#334155" stroke-width="1" fill="none"/>
+  <!-- Water line -->
+  <line x1="5" y1="75" x2="95" y2="75" stroke="#60A5FA" stroke-width="2" stroke-dasharray="6 3" opacity="0.5"/>
+</svg>

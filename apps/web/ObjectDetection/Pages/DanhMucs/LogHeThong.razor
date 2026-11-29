@@ -1,0 +1,39 @@
+﻿@page "/LogHeThong"
+@using ObjectDetection.Api.Models
+@using ObjectDetection.Components;
+@inject IToastService toastService
+@inject IConfiguration Configuration
+@attribute [StreamRendering(true)]
+
+
+<DxFormLayout CssClass="w-100">
+    <DxFormLayoutGroup AnimationType="LayoutAnimationType.Slide" ColSpanXs="12" ColSpanMd="12" Caption="Log Hệ thống">
+        
+        <DxGrid @ref="Grid"
+                Data="listLog"
+                KeyFieldName="ID"
+                ValidationEnabled="false"
+                PageSize="15"
+                PagerPosition="GridPagerPosition.Bottom"
+                PageSizeSelectorVisible="true"
+                PageSizeSelectorItems="@(new int[] { 15,20, 25, 30 })"
+                PageSizeSelectorAllRowsItemVisible="true"
+                PagerSwitchToInputBoxButtonCount="1"
+                PagerVisibleNumericButtonCount="1"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                HighlightRowOnHover="true"
+                FocusedRowEnabled="true" >
+            <Columns>
+                <DxGridDataColumn FieldName="ID" Caption="ID" MinWidth="0" Visible="false" />
+                <DxGridDataColumn FieldName="ThoiDiem" Caption="Thời gian" MinWidth="70" Width="10%" DisplayFormat="dd/MM/yyyy HH:mm"/>
+                <DxGridDataColumn FieldName="NoiDung" Caption="Nội dung" Width="90%" />
+               
+            </Columns>
+        </DxGrid>
+    </DxFormLayoutGroup>
+    
+</DxFormLayout>
+
+
+

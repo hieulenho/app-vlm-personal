@@ -1,0 +1,56 @@
+# Environments and caches
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Local runtime and generated data
+.local-run/
+outputs/
+**/outputs/
+data/
+**/data/vlm_sessions/
+*.log
+*.tmp
+
+# Model weights and caches (weights are provisioned separately)
+/models/
+/packages/tracking/models/
+**/.cache/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+*.ts
+*.bin
+
+# Media/build artifacts
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.zip
+*.exe
+**/bin/
+**/obj/
+diff.txt
+tree.txt
+$(Test-Path
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# IDE/agent files
+.vscode/
+.claude/
+objectdetection-app.worktrees/

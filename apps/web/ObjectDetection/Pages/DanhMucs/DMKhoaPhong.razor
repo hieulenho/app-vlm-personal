@@ -1,0 +1,80 @@
+﻿@page "/DanhMucKhoaPhong"
+@using ObjectDetection.Api.Models
+@using ObjectDetection.Components;
+@inject IToastService toastService
+@inject IConfiguration Configuration
+@attribute [StreamRendering(true)]
+
+
+<DxFormLayout CssClass="w-100">
+    <DxFormLayoutGroup AnimationType="LayoutAnimationType.Slide" ColSpanMd="8" Caption="Danh mục cấp bậc">
+        
+        <DxGrid @ref="Grid"
+                Data="DM_PhongBans"
+                KeyFieldName="ID_PhongBan"
+                ValidationEnabled="false"
+                PageSize="15"
+                PagerPosition="GridPagerPosition.Bottom"
+                PageSizeSelectorVisible="true"
+                PageSizeSelectorItems="@(new int[] { 15,20, 25, 30 })"
+                PageSizeSelectorAllRowsItemVisible="true"
+                PagerSwitchToInputBoxButtonCount="1"
+                PagerVisibleNumericButtonCount="1"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                HighlightRowOnHover="true"
+                FocusedRowEnabled="true" FocusedRowChanged="OnFocusedRowChanged">
+            <Columns>
+                <DxGridDataColumn FieldName="ID" Caption="ID_PhongBan" MinWidth="0" Visible="false" />
+                <DxGridDataColumn FieldName="MaKhoaPhong" Caption="Mã" MinWidth="70" Width="70" />
+                <DxGridDataColumn FieldName="TenPhongBan" Caption="Tên phòng ban" MinWidth="150" />
+                <DxGridDataColumn FieldName="TenTat" Caption="Tên tắt" MinWidth="100"  />
+                <DxGridDataColumn FieldName="" Caption="" MinWidth="100" />
+            </Columns>
+        </DxGrid>
+    </DxFormLayoutGroup>
+    <DxFormLayoutGroup AnimationType="LayoutAnimationType.Slide" ColSpanMd="4" >
+        <HeaderContentTemplate>
+            <div style="width:75%">
+                Thông tin chi tiết
+            </div>
+            <div style="width:25%;display: flex;justify-content: flex-end;">
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="New"
+                          IconCssClass="grid-toolbar-new" @onclick="()=>OnNewClick()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Save"
+                          IconCssClass="grid-toolbar-save"
+                          @onclick="()=>OnCreate()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Delete"
+                          IconCssClass="grid-toolbar-delete"
+                          @onclick="()=>OnDelete()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Cancel"
+                          IconCssClass="grid-toolbar-cancel"
+                          @onclick="()=>OnCancel()" />
+            </div>
+        </HeaderContentTemplate>
+       
+        <Items>
+            <DxFormLayoutItem Caption="Mã cấp bậc">
+                <DxTextBox @bind-Text="@MaKhoaPhong" NullText="" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Tên cấp bậc">
+                <DxTextBox @bind-Text="@TenPhongBan" NullText="" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Tên tắt">
+                <DxTextBox @bind-Text="@TenTat" NullText="" />
+            </DxFormLayoutItem>
+            
+        </Items>
+    </DxFormLayoutGroup>
+</DxFormLayout>
+
+ <Confirmation ConfirmationMessage="Bạn chắc chắn muốn thực hiện xóa?"
+                  ConfirmationTitle="Xóa phòng ban"
+                  @ref="DeleteConfirmation"
+                  ConfirmationChanged="OnConfirmDelete">
+ </Confirmation>
+

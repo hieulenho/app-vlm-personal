@@ -1,0 +1,100 @@
+@using ObjectDetection.Models.DTOs
+
+@if (IsVisible && CurrentDoiTuong != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.2); backdrop-filter: blur(5px); z-index: 1055;">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" 
+             style="max-width: 92vw; height: 93vh;">
+            <div class="modal-content border-0 shadow-lg h-100">
+                <!-- Modal Body with Header included inside to match style -->
+                <div class="modal-body p-3"
+                     style="background-color: #F8F9FA">
+
+                    <!-- Header Custom -->
+                    <div class="position-relative">
+                         <h4 class="text-center fw-bold m-0 text-black py-3"
+                             style="font-size: 20px; font-weight: 900; line-height: 22px">
+                            @CurrentDoiTuong.TenDoiTuong
+                        </h4>
+                        <button type="button" class="btn position-absolute top-50 end-0 translate-middle-y p-0 border-0 rounded-circle" style="line-height: 0; box-shadow: none; outline: none;" @onclick="Close"> 
+                            <div class="circle-bg"> 
+                                <i class="bi bi-x-circle text-danger" style="font-size: 2rem;"></i> 
+                            </div> 
+                        </button>
+                    </div>
+
+                    <div class="overflow-auto" style="max-height: 85vh;">
+                        
+                        <!-- Section: Thông tin chung -->
+                        <div class="bg-white">
+                            <div class="py-2 px-3 title-common">
+                                Thông tin chung
+                            </div>
+                            
+                            <div class="py-3">
+                                <div class="d-flex gap-2 mb-2 border-bottom pb-2">
+                                    <div class="text-end me-1 title-item">Tên đối tượng:</div>
+                                    <div class="content-item">@CurrentDoiTuong.TenDoiTuong</div>
+                                </div>
+                                <div class="d-flex gap-2 mb-2 border-bottom pb-2">
+                                    <div class="text-end me-1 title-item">Nhãn:</div>
+                                    <div class="content-item">@(CurrentDoiTuong.Nhan ?? "---")</div>
+                                </div>
+                                
+                                <div class="d-flex justify-content-center">
+                                    <img src="@(string.IsNullOrEmpty(CurrentDoiTuong.LinkAnhDaiDienMinio) ? "https://via.placeholder.com/600x400" : CurrentDoiTuong.LinkAnhDaiDienMinio)" 
+                                         class="img-fluid shadow-sm" 
+                                         style="height: 16.9rem; width: 25rem; object-fit: contain;" 
+                                         alt="@CurrentDoiTuong.TenDoiTuong"/>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section: Thông số kỹ thuật -->
+                        <div class="bg-white">
+                            <div class="py-2 px-3 fw-bold mb-3 title-common">
+                                Thông số kỹ thuật
+                            </div>
+                            
+                            <div class="px-2" style="height: 18rem">
+                                <h6 class="text-center text-danger fw-bold text-uppercase mb-3 mt-4" style="font-size: 1rem">
+                                    ĐẶC ĐIỂM HỆ THỐNG
+                                </h6>
+                                <div class="text-justify lh-lg" 
+                                     style="text-align: justify; font-family: 'Roboto', sans-serif !important;">
+                                    @if (!string.IsNullOrEmpty(CurrentDoiTuong.MoTa))
+                                    {
+                                        @((MarkupString)CurrentDoiTuong.MoTa)
+                                    }
+                                    else 
+                                    {
+                                        <p class="text-muted fst-italic text-center">Chưa có mô tả chi tiết.</p>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    public bool IsVisible { get; private set; }
+    public DoiTuongDto? CurrentDoiTuong { get; private set; }
+
+    public void Show(DoiTuongDto item)
+    {
+        CurrentDoiTuong = item;
+        IsVisible = true;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        IsVisible = false;
+        StateHasChanged();
+    }
+}

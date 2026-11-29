@@ -1,0 +1,26 @@
+# Shared CUDA/tracking runtime for the independent split services.
+ARG BASE_IMAGE=hieulenho/vlm-tracking:cuda128-full
+FROM ${BASE_IMAGE}
+
+USER root
+WORKDIR /app
+COPY app/ /app/app/
+COPY integration/ /app/integration/
+COPY services/ /app/services/
+COPY packages/tracking/ /opt/tracking/
+COPY requirements.txt /app/requirements-app.txt
+RUN python -m pip install --no-cache-dir -r /app/requirements-app.txt
+
+ENV PYTHONPATH=/app:/opt/tracking/src \
+    FOOTBALL_TRACKING_ROOT=/opt/tracking \
+    TRACKING_ROOT=/opt/tracking \
+    MODELS_ROOT=/models \
+    YOLO_MODELS_DIR=/models/yolo \
+    VLM_MODEL_CACHE=/models/hub \
+    HF_HUB_CACHE=/models/hub \
+    PYTHONUNBUFFERED=1
+
+RUN mkdir -p /app/data/split-runtime /models/yolo /models/hub \
+    && chown -R 10001:10001 /app /models 2>/dev/null || true
+
+USER 10001

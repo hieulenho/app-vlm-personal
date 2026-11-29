@@ -1,0 +1,234 @@
+﻿@page "/UserEdit"
+@using ObjectDetection.Api.Models;
+@using ObjectDetection.Models
+@using ObjectDetection.Models.Enums
+@using ObjectDetection.Services
+@using ObjectDetection.Components
+@inject IUserApiClient UserApiClient
+@inject IRoleService RoleService
+@inject IToastService toastService
+@inject NavigationManager navigationManager
+@inject IJSRuntime JSRuntime
+
+
+@if(userModel == null)
+{
+    <LoadingIndicator />
+}
+else
+{
+    <EditForm Model="userModel" OnSubmit="HandleEditUser">
+        <div class="card">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-sm-3">
+                        <h6 class="mb-0">Họ</h6>
+                    </div>
+                    <div class="col-sm-9">
+                        <InputText id="name" class="form-control" @bind-Value="userModel.LastName"></InputText>
+                    </div>
+                </div>
+                <hr />
+
+                <div class="row">
+                    <div class="col-sm-3">
+                        <h6 class="mb-0">Tên</h6>
+                    </div>
+                    <div class="col-sm-9">
+                        <InputText id="name" class="form-control" @bind-Value="userModel.FirstName"></InputText>
+                    </div>
+                </div>
+                <hr />
+
+                <div class="row">
+                    <div class="col-sm-3">
+                        <h6 class="mb-0">Email</h6>
+                    </div>
+                    <div class="col-sm-9">
+                        <InputText id="name" class="form-control" @bind-Value="userModel.Email"></InputText>
+                    </div>
+                </div>
+                <hr />
+
+                <div class="row">
+                    <div class="col-sm-3">
+                        <h6 class="mb-0">Tên đăng nhập</h6>
+                    </div>
+                    <div class="col-sm-9">
+                        <fieldset disabled>
+                            <InputText id="username" class="form-control" @bind-Value="userModel.UserName"></InputText>
+                        </fieldset>
+                    </div>
+                </div>
+                <hr />
+                <div class="row">
+                    <div class="col-sm-3">
+                        <h6 class="mb-0">
+                            
+                            <DxCheckBox CheckType="CheckType.Checkbox"
+                                        LabelPosition="LabelPosition.Left"
+                                        Alignment="CheckBoxContentAlignment.Left" @bind-Checked="@isDoiMatKhau" on>
+                                Đổi mật khẩu:
+                            </DxCheckBox>
+                        </h6>
+                    </div>
+                    <div class="col-sm-9">
+                        <div class="input-group">
+                            <input id="password" type="password" class="form-control" @ref="passwordInput"
+                                   placeholder="Password" @bind-value="newPassWord" readonly="@OnChangePass(isDoiMatKhau)" />
+                            <button class="btn btn-outline-secondary" type="button" @onclick="TogglePasswordVisibility">
+                                <i class="ri-eye-line" id="passwordIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <hr />
+                <div class="row">
+                    <div class="col-sm-3">
+                        <h6 class="mb-0">Role</h6>
+                    </div>
+                    <div class="col-sm-9">
+                        @if (readonlyRole)
+                        {
+                            <fieldset disabled>
+                                <InputSelect class="form-select" @bind-Value="userModel.UserRole" readonly="@readonlyRole">
+                                    @foreach (AspNetRole role in roles)
+                                    {
+                                        <option value="@role.Id">@role.Name</option>
+                                    }
+                                </InputSelect>
+                            </fieldset>
+                        }
+                        else
+                        {
+                                <InputSelect class="form-select" @bind-Value="userModel.UserRole" readonly="@readonlyRole">
+                                @foreach (AspNetRole role in roles)
+                                {
+                                    <option value="@role.Id">@role.Name</option>
+                                }
+                                </InputSelect>
+                        }
+                        
+                    </div>
+                </div>
+                <hr />
+
+                <button class="btn btn-outline-secondary" type="button" @onclick="()=>BackBtn()">
+                    <i class="ri-arrow-left-line"></i>
+                    Quay lại
+                </button>
+                <button class="btn btn-success" type="submit">
+                    <i class="ri-save-3-line"></i>
+                    Lưu
+                </button>
+            </div>
+        </div>
+
+    </EditForm>
+}
+
+@code {
+    private UserRequest userModel { get; set; }
+    public bool isDoiMatKhau = false,readonlyRole=false;
+
+    private string newPassWord = "";
+    private ElementReference passwordInput;
+    private bool isPasswordVisible = false;
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "id")]
+    public string userId { get; set; }
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "name")]
+    public string userName { get; set; }
+
+    private List<AspNetRole> roles { get; set; } = new List<AspNetRole>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        roles = await RoleService.GetRole();
+        Console.WriteLine($"id: {userId}");
+        Console.WriteLine($"name: {userName}");
+        if(userId !=null && userId != "0")
+        {
+            var user = await UserApiClient.GetUserDetail(userId);
+            userModel = new UserRequest();
+            userModel.FirstName = user.FirstName;
+            userModel.LastName = user.LastName;
+            userModel.Email = user.Email;
+            userModel.UserName = user.UserName;
+            userModel.UserRole = user.UserRole;
+            readonlyRole = false;
+        }
+        else
+        {
+            var users = await UserApiClient.GetUsersList();
+            var user = users.Where(x => x.UserName == userName).FirstOrDefault();
+            userModel = new UserRequest();
+            userId = user.Id.ToString();
+            userModel.FirstName = user.FirstName;
+            userModel.LastName = user.LastName;
+            userModel.Email = user.Email;
+            userModel.UserName = user.UserName;
+            userModel.UserRole = user.UserRole;
+            readonlyRole = true;
+        }
+
+        Console.WriteLine($"readonly: {readonlyRole}");
+    }
+
+    public async Task HandleEditUser()
+    {
+        if (isDoiMatKhau)
+        {
+            userModel.isChangePass = true;
+            userModel.Password = newPassWord;
+        }
+        else
+        {
+            userModel.isChangePass = false;
+            userModel.Password = "No";
+        }
+        Console.WriteLine($"pass mới: {newPassWord}");
+        var result = await UserApiClient.UpdateUser(userModel, Guid.Parse(userId));
+        if (result)
+        {
+            toastService.ShowSuccess("Chỉnh sửa thông tin thành công");
+            navigationManager.NavigateTo("/UserList");
+        }
+        else
+        {
+            toastService.ShowError("Có lỗi xảy ra. Vui lòng liên hệ admin");
+        }
+    }
+
+
+    private void BackBtn()
+    {
+        Console.WriteLine($"readonly: {readonlyRole}");
+        if (!readonlyRole)
+        {
+            navigationManager.NavigateTo("UserList");
+        }
+        else
+        {
+            navigationManager.NavigateTo("/");
+        }
+
+    }
+
+    private async Task TogglePasswordVisibility()
+    {
+        isPasswordVisible = !isPasswordVisible;
+        var newType = isPasswordVisible ? "text" : "password";
+        await JSRuntime.InvokeVoidAsync("togglePasswordVisibility", passwordInput, newType);
+    }
+
+    bool OnChangePass(bool changepass)
+    {
+        Console.WriteLine($"Checkbox changed {isDoiMatKhau}");
+        // get the checkbox state
+        // var value = e.Value;
+       return !isDoiMatKhau;
+    }
+}

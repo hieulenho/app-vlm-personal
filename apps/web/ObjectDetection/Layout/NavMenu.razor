@@ -1,0 +1,118 @@
+﻿@* @using ObjectDetection.Api.Models *@
+@using Microsoft.AspNetCore.Components.Authorization
+@using ObjectDetection.Services
+@* @inject IMenuService MenuService  *@
+ @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IToastService toastService
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">Object Detection</a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+
+   @*   @if (menuData == null)
+    {
+        <div>Loading</div>
+    }
+    else
+    {  
+        <nav class="flex-column">
+            @* @foreach (var menu in menuData.Where(m => m.ChucNangCapTren == 0))
+            {
+                <div class="nav-item px-3">
+                    @if(menu.Router.Trim() != "")
+                    {
+                        <NavLink class="nav-link" style="cursor:pointer" Match="NavLinkMatch.All"  href="@menu.Router">
+                            <span aria-hidden="true">
+                                <i class="ri-home-4-fill icon-padding"></i>
+                            </span> @menu.TenChucNang
+                        </NavLink>
+                    }
+                    else
+                    {
+                        <NavLink class="nav-link" style="cursor:pointer" Match="NavLinkMatch.All" @onclick="() => ToggleSubMenu(menu.ID)">
+                            <span aria-hidden="true">
+                                <i class="ri-home-4-fill icon-padding"></i>
+                            </span> @menu.TenChucNang
+                        </NavLink>
+                    }
+
+                    @if (expandedMenu == menu.ID)
+                    {
+                        @foreach (var subMenu in menuData.Where(sm => sm.ChucNangCapTren == menu.ID))
+                        {
+                            <div class="nav-item px-2 ">
+                                <NavLink class="nav-link" href="@subMenu.Router">
+                                    <span class="icon-padding" aria-hidden="true">
+                                    </span> @subMenu.TenChucNang
+                                </NavLink>
+                            </div>
+                        }
+                    }
+                </div>
+            } 
+        </nav>
+     } *@
+</div>
+
+@code {
+
+    private bool collapseNavMenu = true;
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+    // public List<DM_ChucNang> menuData;
+    private int? expandedMenu;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Console.WriteLine("vào web");
+        var roleId = await GetRoleIdFromToken();
+        if(roleId.HasValue)
+        {
+            // menuData = await MenuService.GetMenuDataByRoleId(roleId.Value);
+            StateHasChanged();
+        }
+    }
+
+    private void ToggleSubMenu(int menuId)
+    {
+        if (expandedMenu == menuId)
+        {
+            expandedMenu = null;
+        }
+        else
+        {
+            expandedMenu = menuId;
+        }
+    }
+
+    private async Task<Guid?> GetRoleIdFromToken()
+    {
+
+        Console.WriteLine("vào lay role");
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        Console.WriteLine($"User: {user.Identity.Name}, IsAuthenticated: {user.Identity.IsAuthenticated}");
+        if (user.Identity.IsAuthenticated)
+        {
+            var roleIdClaim = user.Claims.FirstOrDefault(c => c.Type == "RoleId");
+            if (roleIdClaim != null)
+            {
+                return Guid.Parse(roleIdClaim.Value);
+            }
+        }
+
+        return null;
+    }
+}

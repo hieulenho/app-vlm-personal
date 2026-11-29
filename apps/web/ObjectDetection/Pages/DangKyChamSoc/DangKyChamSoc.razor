@@ -1,0 +1,210 @@
+﻿@page "/DangKyChamSoc"
+@using ObjectDetection.Api.Models
+@using ObjectDetection.Components;
+@inject IToastService toastService
+@inject IConfiguration Configuration
+@attribute [StreamRendering(true)]
+
+<DxFormLayout CssClass="w-100">
+    
+    <DxFormLayoutGroup ColSpanMd="12" Caption="Danh sách đăng ký chăm sóc bệnh nhân" AnimationType="LayoutAnimationType.Slide">
+        <DxFormLayoutItem ColSpanMd="2">
+            <DxComboBox Data="@KhoaPhongs" NullText="Khoa điều trị"
+                        TextFieldName="@nameof(KhoaPhong.TenPhongBan)"
+                        @bind-Value="@searchKhoaPhong"
+                        CssClass="cw-480"
+                        InputId="cbOverview" />
+        </DxFormLayoutItem>
+        <DxFormLayoutItem ColSpanMd="2">
+            <DxTextBox @bind-Text="@dangKyChamSocSearch.HoTenBenhNhan" NullText="Tìm tên bệnh nhân" />
+        </DxFormLayoutItem>
+        <DxFormLayoutItem ColSpanMd="2">
+            <DxTextBox @bind-Text="@dangKyChamSocSearch.HoTen" NullText="Tìm tên" />
+        </DxFormLayoutItem>
+       
+        <DxFormLayoutItem ColSpanMd="2">
+            <DxDateRangePicker @bind-StartDate="@dangKyChamSocSearch.TuNgay"
+                               @bind-EndDate="@dangKyChamSocSearch.DenNgay"
+                               CssClass="cw-320"
+                               InputId="deOverview" NullText="Từ .... đến" />
+        </DxFormLayoutItem>
+        <DxFormLayoutItem ColSpanMd="1">
+            <DxCheckBox CheckType="CheckType.Checkbox"
+                        LabelPosition="LabelPosition.Left"
+                        Alignment="CheckBoxContentAlignment.Left" @bind-Checked="@dangKyChamSocSearch.TraThe">
+                Đã trả thẻ
+            </DxCheckBox>
+        </DxFormLayoutItem>
+        <DxFormLayoutItem ColSpanMd="3">
+            <div style="display: flex;justify-content: space-evenly;margin: 0.1rem; ">
+                <div style="display: flex;justify-content: flex-end;margin: 0.1rem; ">
+                    <DxButton RenderStyle="ButtonRenderStyle.Link"
+                              RenderStyleMode="ButtonRenderStyleMode.Outline"
+                              Text="Search "
+                              IconCssClass="grid-toolbar-search" @onclick="(() => SearchList())" />
+                    <DxButton RenderStyle="ButtonRenderStyle.Link"
+                              RenderStyleMode="ButtonRenderStyleMode.Outline"
+                              Text="Export"
+                              IconCssClass="grid-toolbar-export" @onclick="(() => ExportXlsxItem_Click())" />
+                    <DxButton RenderStyle="ButtonRenderStyle.Link"
+                              RenderStyleMode="ButtonRenderStyleMode.Outline"
+                              Text="New "
+                              IconCssClass="grid-toolbar-new" @onclick="(() => OnNewClick())" />
+                </div>
+            </div>
+        </DxFormLayoutItem>
+    </DxFormLayoutGroup>
+
+    <DxFormLayoutGroup AnimationType="LayoutAnimationType.Slide" Visible="@isShow">
+        <HeaderContentTemplate>
+            <div style="width:75%">
+                Thông tin đăng ký
+            </div>
+            <div style="width:25%;display: flex;justify-content: flex-end;">
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="New"
+                          IconCssClass="grid-toolbar-new" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Save"
+                          IconCssClass="grid-toolbar-save"
+                          @onclick="()=>OnCreateDangKyKham()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Cancel"
+                          IconCssClass="grid-toolbar-cancel"
+                          @onclick="()=>OnCancel()" />
+            </div>
+        </HeaderContentTemplate>
+        <Items>
+            <DxFormLayoutItem Caption="" ColSpanMd="2">
+                <DxComboBox Data="@Data" NullText="Loại giấy tờ"
+                            TextFieldName="ten_Loai"
+                            @bind-Value="@SelectedLoaiGiayTo"
+                            CssClass="cw-480"
+                            InputId="cbOverview" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="2">
+                <DxTextBox @bind-Text="@SoGiayTo" NullText="Số giấy tờ" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="3">
+                <DxTextBox @bind-Text="@HoTen" NullText="Họ tên" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="1">
+                <DxSpinEdit @bind-Value="@NamSinh"
+                            CssClass="cw-320"
+                            InputId="seInputBinding" NullText="Năm sinh" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="3">
+                <DxTextBox @bind-Text="@DiaChi" NullText="Địa chỉ" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="1">
+                <DxTextBox @bind-Text="@SoDienThoai" NullText="Số đt" />
+            </DxFormLayoutItem>
+
+            <DxFormLayoutItem Caption="" ColSpanMd="3">
+                <DxComboBox Data="@KhoaPhongs" NullText="Khoa điều trị"
+                            TextFieldName="@nameof(KhoaPhong.TenPhongBan)"
+                            Value="@KhoaPhong"
+                            CssClass="cw-480"
+                            EditFormat="{0}"
+                            ValueChanged="@((DM_PhongBan khoaphong) => SelectedKhoaPhong(khoaphong))">
+                    <Columns>
+                        @* <DxListEditorColumn FieldName="@nameof(KhoaPhong.MaKhoaPhong)" Caption="Ma KP" /> *@
+                        <DxListEditorColumn FieldName="@nameof(KhoaPhong.TenPhongBan)" Caption="Ten KP" />
+                    </Columns>
+                </DxComboBox>
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="4">
+                <DxComboBox Data="@BenhNhans" NullText="Bệnh nhân"
+                            TextFieldName="@nameof(benhnhan.HoTen)"
+                            Value="@benhnhan"
+                            SearchMode="@SearchMode"
+                            SearchFilterCondition="@SearchFilterCondition"
+                            SearchTextParseMode="@SearchTextParseMode"
+                            CssClass="cw-480"
+                            EditFormat="{1}"
+                            InputId="cbOverview"
+                            ValueChanged="@((BenhNhan bn) => SelectedBenhNhan(bn))">
+                    <Columns>
+                        <DxListEditorColumn FieldName="@nameof(benhnhan.MaVaoVien)" Caption="Ma VV" />
+                        <DxListEditorColumn FieldName="@nameof(benhnhan.HoTen)" Caption="Ten Benh Nhan" />
+                    </Columns>
+                </DxComboBox>
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="2">
+                <DxDateRangePicker @bind-StartDate="@TuNgay"
+                                   @bind-EndDate="@DenNgay"
+                                   CssClass="cw-320"
+                                   InputId="deOverview" NullText="Từ .... đến" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="1">
+                <DxTextBox @bind-Text="@SoThe" NullText="Số thẻ" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="" ColSpanMd="2">
+                <DxDateEdit @bind-Date="@NgayTraThe" NullText="Ngày trả thẻ" TimeSectionVisible="true" />
+            </DxFormLayoutItem>
+        </Items>
+    </DxFormLayoutGroup>
+</DxFormLayout>
+<DxGrid @ref="Grid"
+        Data="dangKyChamSocs"
+        KeyFieldName="ID"
+        ValidationEnabled="false"
+        PageSize="10"
+        PagerPosition="GridPagerPosition.Bottom"
+        PageSizeSelectorVisible="true"
+        PageSizeSelectorItems="@(new int[] { 10,20, 30, 40,50 })"
+        PageSizeSelectorAllRowsItemVisible="true"
+        PagerSwitchToInputBoxButtonCount="1"
+        PagerVisibleNumericButtonCount="1"
+        ColumnResizeMode="GridColumnResizeMode.NextColumn"
+        TextWrapEnabled="false"
+        HighlightRowOnHover="true">
+    <Columns>
+        <DxGridDataColumn FieldName="ID" Caption="ID" MinWidth="0" Visible="false" />
+        <DxGridDataColumn FieldName="SoGiayTo" Caption="Giấy tờ" MinWidth="100" />
+        <DxGridDataColumn FieldName="HoTen" Caption="Họ tên" MinWidth="170" />
+        <DxGridDataColumn FieldName="NamSinh" Caption="N.sinh" MinWidth="50" DisplayFormat="g" />
+        <DxGridDataColumn FieldName="DiaChi" Caption="Địa chỉ" MinWidth="250" />
+        <DxGridDataColumn FieldName="SoDienThoai" Caption="Số điện thoại" MinWidth="90" />
+        <DxGridDataColumn FieldName="HoTenBenhNhan" Caption="Tên bệnh nhân" MinWidth="170" />
+        <DxGridDataColumn FieldName="TuNgay" Caption="Từ ngày" Width="10%" MinWidth="80" />
+        <DxGridDataColumn FieldName="DenNgay" Caption="Đến ngày" Width="10%" MinWidth="80" />
+        <DxGridDataColumn FieldName="SoThe" Caption="Số thẻ" Width="10%" MinWidth="50" />
+        <DxGridDataColumn FieldName="ThoiGianTraThe" Caption="Ngày trả thẻ" Width="10%" MinWidth="80" />
+        <DxGridCommandColumn Width="70px" NewButtonVisible="false">
+           @*  <HeaderTemplate>
+                <DxButton IconCssClass="grid-icon grid-icon-add"
+                          RenderStyle="ButtonRenderStyle.Link"
+                          aria-label="Add"
+                          Click="@(() => Grid.StartEditNewRowAsync())" />
+            </HeaderTemplate> *@
+            <CellDisplayTemplate>
+                <div class="grid-cell-align-center">
+                    <DxButton IconCssClass="grid-icon grid-icon-edit" style="padding: 0.05rem"
+                              RenderStyle="ButtonRenderStyle.Link"
+                              Click="@(()=>ChooseUpDate((tbl_DangKyChamSoc)context.DataItem))" />
+                    <DxButton IconCssClass="grid-icon grid-icon-delete" style="padding: 0.05rem"
+                              RenderStyle="ButtonRenderStyle.Link"
+                              Click="@(()=>OnDelete((tbl_DangKyChamSoc)context.DataItem))" />
+                </div>
+            </CellDisplayTemplate>
+            <CellEditTemplate>
+                <div class="grid-cell-align-center">
+                    <DxButton Enabled="false"
+                              CssClass="grid-disabled-button"
+                              IconCssClass="grid-icon grid-icon-edit"
+                              RenderStyle="ButtonRenderStyle.Link" />
+                    <DxButton Enabled="false"
+                              CssClass="grid-disabled-button"
+                              IconCssClass="grid-icon grid-icon-delete"
+                              RenderStyle="ButtonRenderStyle.Link" />
+                </div>
+            </CellEditTemplate>
+        </DxGridCommandColumn>
+    </Columns>
+</DxGrid>
+<Confirmation ConfirmationMessage="Bạn chắc chắn muốn thực hiện xóa lượt đăng ký được chọn?"
+              ConfirmationTitle="Xóa lượt đăng ký"
+              @ref="DeleteConfirmation"
+              ConfirmationChanged="OnConfirmDelete">
+</Confirmation>

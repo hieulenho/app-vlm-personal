@@ -1,0 +1,169 @@
+"""Private stateful TrackTrack service for the split realtime pipeline."""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import replace
+from typing import Any, Any as TypingAny
+
+from fastapi import FastAPI, HTTPException
+
+from .contracts import SCHEMA_VERSION, decode_frame
+from .runtime import build_tracking_config, tracking_root
+
+app = FastAPI(title="VLM tracker", version="1.0")
+_sessions: dict[str, TypingAny] = {}
+_lock = threading.RLock()
+
+
+class TrackerSession:
+    def __init__(self) -> None:
+        _, self.config, _ = build_tracking_config()
+        from football_tracking.tracking.class_stabilizer import TrackClassStabilizer
+        from football_tracking.tracking.identity_resolver import IdentityResolver
+        from football_tracking.tracking.tracker_factory import create_tracker
+
+        self.tracker = create_tracker(
+            self.config.tracker_name,
+            self.config.tracker_config,
+            device=self.config.device,
+        )
+        self.stabilizer = (
+            TrackClassStabilizer(
+                history_frames=self.config.class_history_frames,
+                switch_margin=self.config.class_switch_margin,
+            )
+            if self.config.stabilize_classes
+            else None
+        )
+        self.identity_resolver = IdentityResolver(
+            reattach_window_frames=60,
+            max_center_distance=0.20,
+            min_match_score=0.78,
+            ambiguity_margin=0.10,
+            max_size_ratio=2.0,
+        )
+        self.last_frame = 0
+        self.shot_index = 0
+        self.first_seen: dict[int, int] = {}
+        self.last_seen: dict[int, int] = {}
+        self.lock = threading.RLock()
+        self.tracker.reset()
+
+    def reset(self) -> None:
+        with self.lock:
+            self.tracker.reset()
+            if self.stabilizer is not None:
+                self.stabilizer.reset()
+            self.identity_resolver.reset()
+            self.last_frame = 0
+            self.shot_index = 0
+            self.first_seen.clear()
+            self.last_seen.clear()
+
+    def update(self, payload: dict[str, TypingAny]) -> dict[str, TypingAny]:
+        import cv2
+        from football_tracking.data.schemas import BoundingBoxXYXY
+        from football_tracking.tracking.schemas import TrackerDetection
+
+        frame_id = int(payload["frame_id"])
+        if frame_id <= self.last_frame:
+            raise ValueError(f"stale frame_id {frame_id}; last frame is {self.last_frame}")
+        image = decode_frame(str(payload["image"]))
+        height, width = image.shape[:2]
+        detections = []
+        for row in payload.get("detections", []):
+            bbox = row["bbox_xyxy"]
+            detections.append(
+                TrackerDetection.from_xyxy(
+                    frame_index=frame_id,
+                    sequence_name="realtime",
+                    bbox_xyxy=BoundingBoxXYXY(*[float(value) for value in bbox]),
+                    confidence=float(row.get("confidence", 0.0)),
+                    class_id=int(row.get("class_id", 0)),
+                    class_name=str(row.get("class_name", "object")),
+                    metadata={"detection_id": row.get("detection_id")},
+                )
+            )
+        tracked_ids = self.config.tracker_class_ids
+        if tracked_ids is not None:
+            tracked = [item for item in detections if item.class_id in set(tracked_ids)]
+        else:
+            tracked = detections
+        with self.lock:
+            tracks = self.tracker.update(
+                frame_id,
+                "realtime",
+                tracked,
+                image,
+                width,
+                height,
+            )
+            tracks = [
+                replace(track, metadata={**track.metadata, "shot_index": self.shot_index})
+                for track in tracks
+            ]
+            if self.stabilizer is not None:
+                tracks = self.stabilizer.update(tracks, frame_id)
+            tracks = self.identity_resolver.update(
+                tracks,
+                frame_id,
+                image_width=width,
+                image_height=height,
+            )
+            self.last_frame = frame_id
+            for track in tracks:
+                track_id = int(track.track_id)
+                self.first_seen.setdefault(track_id, frame_id)
+                self.last_seen[track_id] = frame_id
+        rows = []
+        for track in tracks:
+            row = track.to_dict()
+            row["bbox_xyxy"] = [float(value) for value in row.pop("bbox_xyxy")]
+            row.pop("bbox_ltwh", None)
+            row["first_seen_frame"] = self.first_seen[int(track.track_id)]
+            row["last_seen_frame"] = self.last_seen[int(track.track_id)]
+            rows.append(row)
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "session_id": str(payload.get("session_id", "default")),
+            "frame_id": frame_id,
+            "image_width": width,
+            "image_height": height,
+            "tracks": rows,
+            "active_track_ids": [int(row["track_id"]) for row in rows],
+            "identity_diagnostics": self.identity_resolver.diagnostics(),
+        }
+
+
+def _session(session_id: str) -> TrackerSession:
+    with _lock:
+        if session_id not in _sessions:
+            _sessions[session_id] = TrackerSession()
+        return _sessions[session_id]
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    return {"status": "healthy", "service": "tracking", "schema_version": SCHEMA_VERSION}
+
+
+@app.get("/ready")
+def ready() -> dict[str, Any]:
+    return {"status": "ready", "service": "tracking", "schema_version": SCHEMA_VERSION}
+
+
+@app.post("/v1/reset")
+def reset(payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    session_id = str((payload or {}).get("session_id", "default"))
+    _session(session_id).reset()
+    return {"success": True, "session_id": session_id, "schema_version": SCHEMA_VERSION}
+
+
+@app.post("/v1/track")
+def track(payload: dict[str, Any]) -> dict[str, Any]:
+    session_id = str(payload.get("session_id", "default"))
+    try:
+        return _session(session_id).update(payload)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

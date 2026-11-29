@@ -1,0 +1,13 @@
+{
+  "domain": "football",
+  "namespace": "football",
+  "profile": "configs/domains/football.yaml",
+  "tracker_config": "configs/trackers/botsort_balanced.yaml",
+  "split": "all",
+  "configs": {
+    "track_video": "configs/generated/football/track_video.yaml",
+    "track_dataset": "configs/generated/football/track_dataset.yaml",
+    "detection_cache": "configs/generated/football/detection_cache.yaml",
+    "compare_trackers": "configs/generated/football/compare_trackers.yaml"
+  }
+}

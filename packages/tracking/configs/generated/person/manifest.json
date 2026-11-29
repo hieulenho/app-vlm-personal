@@ -1,0 +1,10 @@
+{
+  "domain": "generic_person",
+  "namespace": "person",
+  "profile": "configs/domains/generic_person.yaml",
+  "tracker_config": "configs/trackers/botsort_balanced.yaml",
+  "split": "val",
+  "configs": {
+    "track_video": "configs/generated/person/track_video.yaml"
+  }
+}

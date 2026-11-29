@@ -1,0 +1,58 @@
+.circle-bg {
+    background-color: #ffe5e5;
+    /* nền đỏ nhạt */
+    border-radius: 50%;
+    /* bo tròn */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.title-common {
+    color: white;
+    background-color: #1774C1;
+    padding: 1rem;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.font-size-14 {
+    font-size: 14px;
+}
+
+input {
+    font-size: 14px !important;
+}
+
+input:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.custom-btn-upload {
+    border: none !important;
+    transition: all 0.2s ease;
+}
+
+.custom-btn-upload:hover,
+.custom-btn-upload:active {
+    filter: brightness(85%);
+}
+
+/* áp dụng style cho các thẻ con bên sâu bên trong component đó */
+::deep .ql-editor {
+    min-height: 200px;
+    max-height: 100%;
+    overflow-y: auto;
+}
+
+::deep .editor-parent .blazed-text-editor {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+::deep .editor-parent .ql-container {
+    flex-grow: 1;
+    overflow: hidden;
+}

@@ -1,0 +1,2 @@
+# Backward-compatible alias for the production Qwen image-semantic runtime.
+-r qwen.txt

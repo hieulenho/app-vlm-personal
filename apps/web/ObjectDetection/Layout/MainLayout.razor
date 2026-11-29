@@ -1,0 +1,84 @@
+@inherits LayoutComponentBase
+@using Blazored.Toast.Configuration
+@using Microsoft.AspNetCore.Components.Authorization
+@using MudBlazor
+
+@* <div class="page">
+    @* <div class="sidebar" style="min-width:270px;">
+        <NavMenu /> 
+    </div> 
+
+    <main style="overflow:auto; height:100vh;">
+       @*  <div class="top-row px-4">
+            <AuthorizeView>
+                <Authorized>
+                    <a href="/UserEdit?id=0&name=@context.User.Identity.Name">Xin chào,@context.User.Identity.Name.Trim()</a>
+                    <a href="/logout">Logout</a>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="/login">Login</a>
+                    <a href="/register">Register</a>
+                </NotAuthorized>
+            </AuthorizeView>
+
+            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        </div> 
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div> *@
+@* <MudThemeProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<MudLayout>
+    <MudMainContent>
+        @Body
+    </MudMainContent>
+</MudLayout>
+
+<MudPopoverProvider /> *@
+
+@* @* <BlazoredToasts Position="ToastPosition.BottomRight"
+                Timeout="5"
+                ShowProgressBar="true"
+                IconType="IconType.FontAwesome"
+                SuccessClass="success-toast-override"
+                SuccessIcon="fa fa-thumbs-up"
+                InfoIcon="fa fa-info-circle"
+                ErrorIcon="fa fa-bug" />
+<PageTitle>Đăng ký ra vào</PageTitle> *@
+@* <div class="page">
+    @* <div class="sidebar" style="min-width:270px;">
+        <NavMenu /> 
+    </div> 
+
+    <main style="overflow:auto; height:100vh;">
+         <div class="top-row px-4">
+            <AuthorizeView>
+                <Authorized>
+                    <a href="/UserEdit?id=0&name=@context.User.Identity.Name">Xin chào,@context.User.Identity.Name.Trim()</a>
+                    <a href="/logout">Logout</a>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="/login">Login</a>
+                    <a href="/register">Register</a>
+                </NotAuthorized>
+            </AuthorizeView>
+
+            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        </div> 
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div> *@ 
+
+@* new *@
+<div class="app-shell d-flex flex-column overflow-hidden bg-white">
+    <main class="app-main flex-grow-1 overflow-auto bg-white">
+        @Body
+    </main>
+</div>

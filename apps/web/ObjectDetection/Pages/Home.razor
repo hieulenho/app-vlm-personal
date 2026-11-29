@@ -1,0 +1,656 @@
+@page "/"
+@implements IDisposable
+@using ObjectDetection.Pages.Components
+@using Microsoft.Extensions.Configuration
+@using ObjectDetection.Services
+@using ObjectDetection.Models.DTOs
+@using System.Text.Json.Serialization
+@inject IJSRuntime JSRuntime
+@inject IConfiguration Configuration
+@inject IDoiTuongService DoiTuongService
+<PageTitle>Traffic VLM Personal</PageTitle>
+    <div class="personal-telemetry" role="status">
+        <span>LIVE / LATEST FRAME</span>
+        <span>Tracks: @currentDetectedObjects.Count</span>
+        @if (latestTiming.HasValue) { <span>RTT: @latestTiming.Value ms</span> }
+        @if (!string.IsNullOrWhiteSpace(workerStatus)) { <span>Qwen: @workerStatus</span> }
+    </div>
+<div class="phanmem-start-i-tng-hi">
+    <div class="setting-parent">
+        <div class="custom-nav-item" @onclick="() => settingsDialog.Show()">
+            @* <img class="icon-settingtwotone" alt="" src="/images/icons/SettingTwoTone.svg"> *@
+            <i class="bi bi-gear fs-5"></i>
+            <div class="thit-lp">Thiết lập</div>
+        </div>
+        <div class="custom-nav-item" @onclick="GoToPage">
+            @* <img class="icon-settingtwotone" alt="" src="/images/icons/TagsFilled.svg"> *@
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style="width: 1.25rem; height: 1.25rem;" fill="currentColor">
+                <g>
+                    <path d="M238.6,415l216.2-216.2c1-1,1.4-2.3,1.3-3.6L441.5,22.9c-0.4-4.5-3.9-7.9-8.3-8.3L260.9,0c-1.3-0.1-2.7,0.3-3.6,1.3
+                                L41.1,217.5c-1.8,1.8-1.8,4.7,0,6.5l191,191C233.9,416.8,236.8,416.8,238.6,415z M308.7,110.1c10.7-10.7,28.1-10.7,38.8,0
+                                c10.7,10.7,10.7,28.1,0,38.8c-10.7,10.7-28.1,10.7-38.8,0C298,138.2,298,120.9,308.7,110.1z M470.9,271.8l-22.6-22.6
+                                c-1.8-1.8-4.7-1.8-6.5,0L234.9,455.7L99.1,320.3c-1.8-1.8-4.7-1.8-6.5,0L70,342.9c-1.8,1.8-1.8,4.7,0,6.5l139,138.8l22.6,22.6
+                                c1.8,1.8,4.7,1.8,6.5,0l232.8-232.4C472.7,276.5,472.7,273.6,470.9,271.8z" />
+                </g>
+            </svg>
+            <div class="thit-lp">Danh sách đối tượng</div>
+        </div>
+        <div class="h-thng-th-container">
+            <span>
+                <p class="h-thng-th">HỆ THỐNG THỬ NGHIỆM </p>
+                <p class="nhn-dng-i">NHẬN DẠNG ĐỐI TƯỢNG</p>
+            </span>
+        </div>
+    </div>
+    <div class="tabs-basic-wrapper">
+        <div class="tabs-basic">
+            <div class="tabs-content">
+                <div class="frame-parent">
+                    <div class="video-player-wrapper">
+                        <div class="video-player">
+                            <div class="video-container">
+                                @if (isCameraMode || !string.IsNullOrEmpty(videoUrl))
+                                {
+                                    <div style="position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background-color: #000;">
+                                        <video @ref="videoElementRef"
+                                            id="mainVideoPlayer"
+                                            autoplay="@isCameraMode"
+                                            playsinline
+                                            muted="@isCameraMode"
+                                            src="@(isCameraMode ? "" : videoUrl)"
+                                            @ontimeupdate="OnTimeUpdate"
+                                            @onloadedmetadata="OnVideoLoaded"
+                                            style="max-width: 100%; max-height: 100%;">
+                                            Trình duyệt của bạn không hỗ trợ thẻ video.
+                                        </video>
+                                        <canvas id="detectionOverlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10;"></canvas>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="play" style="display: flex; align-items: center; justify-content: center; height: 100%; color: #6c757d;">
+                                        <span>Chưa có nguồn dữ liệu. Vui lòng chọn từ Thiết lập.</span>
+                                    </div>
+                                }
+                            </div>
+                            <div class="slider-icon">
+                                <div class="controlvideo">
+                                    <!-- Icon reset về đầu video -->
+                                    <img class="stop-circle-icon video-control-btn"
+                                         alt="Stop" title="Dừng; Capture phát lại bắt đầu phiên mới"
+                                         src="/images/icons/stop-circle.svg"
+                                         @onclick="ResetVideo"
+                                         style="cursor: pointer;">
+                                    <!-- Icon pause/play -->
+                                    @if (isPlaying)
+                                    {
+                                        <img class="stop-circle-icon video-control-btn"
+                                             alt="Pause"
+                                             src="/images/icons/pause-circle.svg"
+                                             @onclick="TogglePlayPause"
+                                             style="cursor: pointer;">
+                                    }
+                                    else
+                                    {
+                                        <svg class="stop-circle-icon video-control-btn"
+                                             @onclick="TogglePlayPause"
+                                             style="cursor: pointer;"
+                                             viewBox="0 0 24 24"
+                                             fill="none"
+                                             stroke="#1775C2"
+                                             stroke-width="2">
+                                            <circle cx="12" cy="12" r="10" stroke="#1775C2" fill="none"/>
+                                            <polygon points="10,8 16,12 10,16" fill="#1775C2"/>
+                                        </svg>
+                                    }
+                                </div>
+                                <!-- Progress bar slider -->
+                                <div class="slider-basic" style="flex: 1; position: relative;">
+                                    <input type="range"
+                                           class="video-progress-slider"
+                                           disabled="@isCameraMode"
+                                           min="0"
+                                           max="100"
+                                           step="0.01"
+                                           value="@progressPercent"
+                                           @onchange="OnProgressChange"
+                                           @oninput="OnProgressInput"
+                                           style="width: 100%; cursor: pointer;" />
+                                </div>
+                                <div>
+                                    <button class="btn btn-sm d-flex align-items-center justify-content-center gap-2 px-3 fw-bold"
+                                        style="@(isLabelHidden ? "background-color: #1775C2; color: white; border: 1px solid #1775C2;" : "border: 1px solid #1775C2; color: #dc3545; background-color: transparent;") border-radius: 6px; width: 8rem;"
+                                            @onclick="ToggleLabel">
+                                        <i class="bi @(isLabelHidden ? "bi-eye" : "bi-eye-slash")"></i>
+                                        @(isLabelHidden ? "Hiện Nhãn" : "Ẩn Nhãn")
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="frame-group">
+                        <div class="frame-wrapper">
+                            <div class="fulllist-wrapper">
+                                <div class="fulllist">
+                                    <div class="@GetTabClass(0)" @onclick="() => SetActiveTab(0)">
+                                        DANH SÁCH HIỆN TẠI
+                                    </div>
+                                    <div class="@GetTabClass(1)" @onclick="() => SetActiveTab(1)">
+                                        TẤT CẢ ĐỐI TƯỢNG
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="listnhandang-full-wrapper" role="region" aria-label="Danh sách đối tượng" tabindex="0">
+                            @{
+                                var displayedList = GetDisplayedObjects();
+                            }
+                            @if (displayedList.Any())
+                            {
+                                int index = 1;
+                                @foreach (var item in displayedList)
+                                {
+                                    var fallbackIcon = string.Equals(item.DoiTuong.Nhan, "Aircraft", StringComparison.OrdinalIgnoreCase)
+                                        ? "/images/icons/aircraft.svg"
+                                        : "/images/icons/warship.svg";
+                                    var imgSrc = !string.IsNullOrEmpty(item.ThumbnailBase64)
+                                        ? item.ThumbnailBase64
+                                        : (!string.IsNullOrEmpty(item.DoiTuong.LinkAnhDaiDienMinio)
+                                            ? item.DoiTuong.LinkAnhDaiDienMinio
+                                            : fallbackIcon);
+
+                                    <div @key="item.SaveKey" class="listnhandang-full" style="margin-bottom: 10px; cursor: pointer;" @onclick="() => EditDetection(item)">
+                                        <b class="stt">@(index++)</b>
+                                        <img class="listnhandang-full-child" alt="@item.DoiTuong.Nhan" src="@imgSrc" style="object-fit: cover; border-radius: 4px;">
+                                        <b class="tn-i-tng">@item.DoiTuong.TenDoiTuong</b>
+                                        <b class="nhn">@item.DoiTuong.Nhan</b>
+                                        <span>@(item.DoiTuong.IdDoiTuong > 0 ? "Đã lưu · Sửa" : "Sửa / Lưu")</span>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <div class="save-status" role="status"><span style="color:#F59E0B">Chờ / Chưa xác nhận</span> · <span style="color:#3B82F6">Đang xử lý</span> · <span style="color:#22C55E">Đã xác nhận</span><br />Lịch sử phiên — bấm đối tượng để sửa và lưu thủ công.
+                            @if (!string.IsNullOrEmpty(saveError)) { <span class="text-danger">@saveError</span> }
+                        </div>
+                        <div class="crosshair-parent">
+                            <img class="stop-circle-icon" alt="" src="/images/icons/crosshair.svg">
+                            <b class="s-lng">Số lượng: </b>
+                            <b class="b">@GetDisplayedObjects().Count.ToString("00")</b>
+                            <b class="n-nhn">đối tượng</b>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<DoiTuongDialog @ref="objectEditor" OnSavedObject="OnObjectSaved" />
+@if (showSavedObjects)
+{
+    <div role="dialog" aria-label="Đối tượng đã lưu" style="position:fixed;inset:65px 16px 16px;background:white;z-index:1040;box-shadow:0 0 0 100vmax #0006;">
+        <ListObjects OnDismiss="CloseSavedObjects" />
+    </div>
+}
+<SettingsDialog @ref="settingsDialog" OnVideoSelected="HandleVideoSelected" OnCameraSelected="HandleCameraSelected" />
+
+@code {
+    public class DetectionResult
+    {
+        [JsonPropertyName("bbox")]
+        public float[] Bbox { get; set; }
+
+        [JsonPropertyName("confidence")]
+        public float Confidence { get; set; }
+
+        [JsonPropertyName("class_id")]
+        public int ClassId { get; set; }
+
+        [JsonPropertyName("class_name")]
+        public string ClassName { get; set; }
+
+        [JsonPropertyName("image_data")]
+        public string ImageData { get; set; }
+    }
+
+    public class DetectedItemModel
+    {
+        public DoiTuongDto DoiTuong { get; set; }
+        public string ThumbnailBase64 { get; set; }
+        public string SaveKey { get; set; } = Guid.NewGuid().ToString();
+        public bool Manual { get; set; }
+        public bool Accepted { get; set; }
+        public long ThumbnailFrame { get; set; }
+        public int Order { get; set; }
+    }
+
+    private DoiTuongDialog objectEditor;
+    private DetectedItemModel editingItem;
+    private bool showSavedObjects;
+    private readonly Dictionary<string, DetectedItemModel> trackItems = new();
+    private void CloseSavedObjects() => showSavedObjects = false;
+    private void EditDetection(DetectedItemModel item) {
+        editingItem = item;
+        if (item.DoiTuong.IdDoiTuong == 0) item.DoiTuong.LinkAnhDaiDienMinio = item.ThumbnailBase64;
+        objectEditor.Show(item.DoiTuong);
+    }
+    private void OnObjectSaved(DoiTuongDto saved) {
+        if (editingItem == null) return;
+        editingItem.DoiTuong = saved;
+        editingItem.Manual = true;
+        editingItem.ThumbnailBase64 = saved.LinkAnhDaiDienMinio;
+    }
+    private DotNetObjectReference<Home> dotNetRef;
+    private List<DetectedItemModel> currentDetectedObjects = new();
+    private List<DetectedItemModel> allDetectedHistory = new();
+    private double? latestTiming;
+    private string workerStatus = "waiting";
+
+    protected override void OnInitialized() => dotNetRef = DotNetObjectReference.Create(this);
+
+    private string saveError = "";
+    private readonly HashSet<string> savedItems = new();
+    private bool saving;
+    private async Task SaveDetection(DetectedItemModel item)
+    {
+        if (saving || savedItems.Contains(item.SaveKey)) return;
+        saving = true;
+        saveError = "";
+        try
+        {
+            var saved = await DoiTuongService.CreateAsync(new CreateDoiTuongDto
+            {
+                TenDoiTuong = item.DoiTuong.TenDoiTuong,
+                Nhan = item.DoiTuong.Nhan,
+                LinkAnhDaiDienMinio = item.ThumbnailBase64
+            }, null);
+            if (saved == null || saved.IdDoiTuong <= 0) throw new InvalidOperationException();
+            savedItems.Add(item.SaveKey);
+        }
+        catch (Exception) { saveError = "Không lưu được đối tượng. Kiểm tra API, MySQL và MinIO. Lịch sử phiên chưa được lưu."; }
+        finally { saving = false; }
+    }
+
+    public void Dispose()
+    {
+        dotNetRef?.Dispose();
+    }
+
+    private List<DetectedItemModel> GetDisplayedObjects()
+    {
+        if (activeTab == 1)
+        {
+            return allDetectedHistory.Any() ? allDetectedHistory : currentDetectedObjects;
+        }
+        return currentDetectedObjects;
+    }
+
+    private DetectedItemModel ParseDetectionElement(System.Text.Json.JsonElement det, int index)
+    {
+        if (!det.TryGetProperty("class_id", out var classIdProp) || !classIdProp.TryGetInt32(out int classId))
+        {
+            return null;
+        }
+
+        string imageData = det.TryGetProperty("image_data", out var imgProp) ? imgProp.GetString() : null;
+        string className = det.TryGetProperty("class_name", out var classNameProp) ? classNameProp.GetString() : "Unknown";
+        string tenDoiTuong = det.TryGetProperty("ten_doi_tuong", out var tenProp) ? tenProp.GetString() : null;
+        string nhan = det.TryGetProperty("nhan", out var nhanProp) ? nhanProp.GetString() : null;
+
+        var selectedDto = new DoiTuongDto { TenDoiTuong = string.IsNullOrWhiteSpace(tenDoiTuong) ? className : tenDoiTuong, Nhan = string.IsNullOrWhiteSpace(nhan) ? className : nhan };
+
+        if (!det.TryGetProperty("track_id", out var track)) return null;
+        var key = track.ToString();
+        var thumbFrame = det.TryGetProperty("thumbnail_frame", out var tf) && tf.TryGetInt64(out var n) ? n : 0;
+        var accepted = det.TryGetProperty("semantic_status", out var status) && status.GetString() == "accepted";
+        if (!trackItems.TryGetValue(key, out var item)) {
+            item = new DetectedItemModel { DoiTuong = selectedDto, SaveKey = key, ThumbnailBase64 = imageData, Accepted = accepted, ThumbnailFrame = thumbFrame, Order = trackItems.Count };
+            trackItems.Add(key, item);
+        } else {
+            if (!item.Manual && (!item.Accepted || accepted)) item.DoiTuong = selectedDto;
+            item.Accepted |= accepted;
+            if (!item.Manual && !string.IsNullOrEmpty(imageData) && (string.IsNullOrEmpty(item.ThumbnailBase64) || thumbFrame > item.ThumbnailFrame)) {
+                item.ThumbnailBase64 = imageData; item.ThumbnailFrame = thumbFrame;
+            }
+        }
+        return item;
+    }
+
+    [JSInvokable]
+    public void OnScreenCaptureEnded()
+    {
+        captureStopped = true;
+        isPlaying = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void UpdateDetections(System.Text.Json.JsonElement detections)
+    {
+        currentDetectedObjects.Clear();
+        try
+        {
+            System.Text.Json.JsonElement currentArray = detections;
+            if (detections.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                if (detections.TryGetProperty("timing", out var timing) && timing.TryGetProperty("total_ms", out var totalMs) && totalMs.TryGetDouble(out var ms)) latestTiming = ms;
+                if (detections.TryGetProperty("worker", out var worker) && worker.TryGetProperty("status", out var ws)) workerStatus = ws.GetString() ?? "waiting";
+                if (detections.TryGetProperty("detections", out var detsProp))
+                {
+                    currentArray = detsProp;
+                }
+                if (detections.TryGetProperty("all_tracks", out var tracksProp) && tracksProp.ValueKind == System.Text.Json.JsonValueKind.Array)
+                {
+                    allDetectedHistory.Clear();
+                    int hIdx = 0;
+                    foreach (var t in tracksProp.EnumerateArray())
+                    {
+                        var parsed = ParseDetectionElement(t, hIdx++);
+                        if (parsed != null)
+                        {
+                            allDetectedHistory.Add(parsed);
+                        }
+                    }
+                }
+            }
+
+            if (currentArray.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                int index = 0;
+                foreach (var det in currentArray.EnumerateArray())
+                {
+                    var item = ParseDetectionElement(det, index++);
+                    if (item != null)
+                    {
+                        currentDetectedObjects.Add(item);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Parse error: " + ex);
+        }
+
+        currentDetectedObjects.Sort((a,b) => a.Order.CompareTo(b.Order));
+        allDetectedHistory.Sort((a,b) => a.Order.CompareTo(b.Order));
+        InvokeAsync(StateHasChanged);
+    }
+
+    private bool isLabelHidden = false;
+    private int activeTab = 0;
+    private SettingsDialog settingsDialog;
+    private string videoUrl = "";
+    private bool isCameraMode = false;
+    private bool captureStopped;
+    private SettingsDialog.CameraSelectionArgs captureSelection;
+
+    [Inject] NavigationManager Navigation { get; set; }
+
+    void GoToPage()
+    {
+        showSavedObjects = true;
+    }
+
+    private async Task ToggleLabel()
+    {
+        isLabelHidden = !isLabelHidden;
+        await JSRuntime.InvokeVoidAsync("setLabelHidden", isLabelHidden);
+    }
+
+    // Đổi tab danh sách
+    private void SetActiveTab(int tabIndex)
+    {
+        activeTab = tabIndex;
+    }
+
+    private string GetTabClass(int tabIndex)
+    {
+        if (activeTab == tabIndex)
+        {
+            return "nav-tab-custom active-tab";
+        }
+        return "nav-tab-custom inactive-tab";
+    }
+
+    private string ResolveBackendUrl()
+    {
+        var configured = Configuration["BackendApiUrl"]?.Trim();
+        if (string.IsNullOrEmpty(configured))
+        {
+            return "http://localhost:8000";
+        }
+        if (configured == "/" || configured == "same-origin")
+        {
+            return Navigation.BaseUri.TrimEnd('/');
+        }
+        return configured.TrimEnd('/');
+    }
+
+    private async Task HandleVideoSelected(SettingsDialog.VideoSelectionArgs args)
+    {
+        if (saving) return;
+        // Dừng camera/video stream cũ nếu đang chạy
+        if (isCameraMode || !string.IsNullOrEmpty(videoUrl))
+        {
+            await JSRuntime.InvokeVoidAsync("stopDetectionStream");
+            if (isCameraMode)
+            {
+                await JSRuntime.InvokeVoidAsync("stopCamera", "mainVideoPlayer");
+            }
+        }
+
+        currentDetectedObjects.Clear();
+        allDetectedHistory.Clear();
+        savedItems.Clear();
+        trackItems.Clear();
+        saveError = "";
+        isCameraMode = false;
+        videoUrl = args.Url;
+        isPlaying = true;
+        currentTime = 0;
+        progressPercent = 0;
+        videoDuration = 100;
+        StateHasChanged();
+
+        var backendUrl = ResolveBackendUrl();
+        var apiUrl = $"{backendUrl}/api/v1/detect";
+
+        await Task.Delay(500);
+        await JSRuntime.InvokeVoidAsync("playVideo", "mainVideoPlayer");
+        await JSRuntime.InvokeVoidAsync(
+            "startDetectionStream",
+            dotNetRef,
+            "mainVideoPlayer",
+            "detectionOverlay",
+            apiUrl,
+            args.Model,
+            args.UseGpu,
+            args.UseTensorRt
+        );
+    }
+
+    private async Task HandleCameraSelected(SettingsDialog.CameraSelectionArgs args)
+    {
+        if (saving) return;
+        captureSelection = args;
+        captureStopped = false;
+        var selectedModel = string.IsNullOrWhiteSpace(args?.Model) ? "vlm_qwen2b" : args.Model;
+        var useGpu = args?.UseGpu ?? true;
+        var useTensorRt = args?.UseTensorRt ?? false;
+        var isDirectCapture = args?.IsDirectCapture ?? false;
+        var isScreenCapture = args?.IsScreenCapture ?? false;
+        var captureDevice = string.IsNullOrWhiteSpace(args?.CaptureDevice) ? "0" : args.CaptureDevice;
+
+        await JSRuntime.InvokeVoidAsync("stopDetectionStream");
+        if (isCameraMode)
+        {
+            await JSRuntime.InvokeVoidAsync("stopCamera", "mainVideoPlayer");
+        }
+
+        // Reset video mode
+        currentDetectedObjects.Clear();
+        allDetectedHistory.Clear();
+        savedItems.Clear();
+        trackItems.Clear();
+        saveError = "";
+        videoUrl = "";
+        isPlaying = true;
+        currentTime = 0;
+        progressPercent = 0;
+        isCameraMode = true;
+        StateHasChanged();
+
+        var backendUrl = ResolveBackendUrl();
+        var apiUrl = $"{backendUrl}/api/v1/detect";
+
+        await Task.Delay(100);
+        if (isScreenCapture)
+        {
+            await JSRuntime.InvokeVoidAsync(
+                "startScreenCaptureStream",
+                dotNetRef,
+                "mainVideoPlayer",
+                "detectionOverlay",
+                apiUrl,
+                selectedModel,
+                useGpu
+            );
+        }
+        else if (isDirectCapture)
+        {
+            await JSRuntime.InvokeVoidAsync(
+                "startDirectCaptureStream",
+                dotNetRef,
+                "mainVideoPlayer",
+                "detectionOverlay",
+                backendUrl,
+                captureDevice,
+                selectedModel,
+                useGpu
+            );
+        }
+        else
+        {
+            var camStarted = await JSRuntime.InvokeAsync<bool>("startCamera", "mainVideoPlayer", backendUrl, selectedModel, useGpu);
+            if (camStarted)
+            {
+                await Task.Delay(500);
+                await JSRuntime.InvokeVoidAsync(
+                    "startDetectionStream",
+                    dotNetRef,
+                    "mainVideoPlayer",
+                    "detectionOverlay",
+                    apiUrl,
+                    selectedModel,
+                    useGpu,
+                    useTensorRt
+                );
+            }
+        }
+    }
+
+    // Video control variables
+    private ElementReference videoElementRef;
+    private bool isPlaying = false;
+    private double currentTime = 0;
+    private double videoDuration = 100;
+    private double progressPercent = 0;
+
+    private async Task TogglePlayPause()
+    {
+        if (isCameraMode) {
+            if (captureStopped) { await HandleCameraSelected(captureSelection); return; }
+            if (captureSelection?.IsScreenCapture == true)
+            {
+                try { await JSRuntime.InvokeVoidAsync("pauseScreenCapture", isPlaying); isPlaying = !isPlaying; }
+                catch (Exception) { saveError = "Không điều khiển được màn hình mở rộng."; }
+                return;
+            }
+            try { await JSRuntime.InvokeVoidAsync("pauseDirectCapture", isPlaying); isPlaying = !isPlaying; }
+            catch (Exception) { saveError = "Không điều khiển được Capture. Kiểm tra kết nối."; }
+            return;
+        }
+        if (string.IsNullOrEmpty(videoUrl)) return;
+
+        if (isPlaying)
+        {
+            await JSRuntime.InvokeVoidAsync("pauseVideo", "mainVideoPlayer");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("playVideo", "mainVideoPlayer");
+        }
+        isPlaying = !isPlaying;
+    }
+
+    private async Task ResetVideo()
+    {
+        if (isCameraMode) {
+            await JSRuntime.InvokeVoidAsync(captureSelection?.IsScreenCapture == true ? "stopScreenCapture" : "stopCamera", "mainVideoPlayer");
+            captureStopped = true; isPlaying = false;
+            saveError = "Capture đã dừng. Phát lại sẽ bắt đầu phiên mới với thiết lập hiện tại.";
+            return;
+        }
+        if (string.IsNullOrEmpty(videoUrl)) return;
+
+        await JSRuntime.InvokeVoidAsync("resetVideo", "mainVideoPlayer");
+        currentTime = 0;
+        progressPercent = 0;
+        isPlaying = false;
+        await JSRuntime.InvokeVoidAsync("updateSliderProgress", "video-progress-slider", 0);
+        StateHasChanged();
+    }
+
+    private async Task OnVideoLoaded()
+    {
+        videoDuration = await JSRuntime.InvokeAsync<double>("getVideoDuration", "mainVideoPlayer");
+        progressPercent = 0;
+        StateHasChanged();
+    }
+
+    private async Task OnTimeUpdate()
+    {
+        if (isCameraMode) return;
+        currentTime = await JSRuntime.InvokeAsync<double>("getVideoCurrentTime", "mainVideoPlayer");
+        var playing = await JSRuntime.InvokeAsync<bool>("isVideoPlaying", "mainVideoPlayer");
+        if (isPlaying != playing)
+        {
+            isPlaying = playing;
+        }
+        // Calculate progress percentage
+        if (videoDuration > 0)
+        {
+            progressPercent = (currentTime / videoDuration) * 100;
+            // Ensure we reach 100% at the end
+            if (currentTime >= videoDuration - 0.1)
+            {
+                progressPercent = 100;
+            }
+            await JSRuntime.InvokeVoidAsync("updateSliderProgress", "video-progress-slider", progressPercent);
+        }
+        StateHasChanged();
+    }
+
+    private async Task OnProgressChange(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), out double newPercent))
+        {
+            progressPercent = newPercent;
+            // Convert percent to actual time
+            var newTime = (newPercent / 100) * videoDuration;
+            await JSRuntime.InvokeVoidAsync("setVideoTime", "mainVideoPlayer", newTime);
+            currentTime = newTime;
+            await JSRuntime.InvokeVoidAsync("updateSliderProgress", "video-progress-slider", progressPercent);
+        }
+    }
+
+    private async Task OnProgressInput(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), out double newPercent))
+        {
+            progressPercent = newPercent;
+            await JSRuntime.InvokeVoidAsync("updateSliderProgress", "video-progress-slider", progressPercent);
+        }
+    }
+}

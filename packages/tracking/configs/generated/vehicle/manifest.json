@@ -1,0 +1,10 @@
+{
+  "domain": "vehicle",
+  "namespace": "vehicle",
+  "profile": "configs/domains/vehicle.yaml",
+  "tracker_config": "configs/trackers/botsort_balanced.yaml",
+  "split": "val",
+  "configs": {
+    "track_video": "configs/generated/vehicle/track_video.yaml"
+  }
+}

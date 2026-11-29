@@ -1,0 +1,59 @@
+model:
+  name: yolo26m
+  backend: ultralytics
+  checkpoint: models/detector/vehicle/yolo26m_best.pt
+  alternative_checkpoints:
+  - yolo26m.pt
+  fallback_checkpoint: yolo26m.pt
+  allow_pretrained_fallback: true
+  allow_smoke_checkpoint: false
+detector:
+  imgsz: 960
+  conf: 0.2
+  conf_floor: 0.001
+  iou: 0.7
+  max_det: 300
+  device: auto
+  half: false
+  batch: 1
+  class_ids:
+  - 2
+  - 3
+  - 5
+  - 7
+  target_class_id: 2
+  target_class_name: vehicle
+  preserve_source_classes: true
+  source_class_names:
+    2: car
+    3: motorcycle
+    5: bus
+    7: truck
+tracker:
+  name: botsort_reid
+  config: configs/trackers/botsort_balanced.yaml
+source:
+  path: data/samples/vehicle.mp4
+  type: video
+output:
+  video: outputs/videos/vehicle/tracked.mp4
+  mot: outputs/tracks/vehicle/tracked.txt
+  metadata: outputs/tracks/vehicle/tracked.metadata.json
+  render_video: true
+  save_mot: true
+render:
+  enabled: true
+  show_confidence: true
+  show_class: true
+  show_track_id: true
+  show_trajectory: true
+  trajectory_length: 25
+  line_thickness: 2
+  font_scale: 0.55
+  show_fps: true
+runtime:
+  overwrite: false
+  show_window: false
+  fail_fast: true
+  smoke_only: false
+  log_level: INFO

@@ -1,0 +1,29 @@
+.title-common {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1774C1;
+    background-color: #EBEBEB;
+    height: 3.5rem;
+    display: flex;
+    align-items: center;
+}
+
+.title-item {
+    font-size: 14px;
+    width: 7rem;
+    padding: 0;
+}
+
+.content-item {
+    font-size: 14px;
+    font-weight: 900;
+    width: fit-content;
+}
+
+.circle-bg {
+    background-color: #ffe5e5;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}

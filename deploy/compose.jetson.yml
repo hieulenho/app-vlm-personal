@@ -1,0 +1,145 @@
+name: objectdetection-vlm
+
+# Jetson ARM64 split topology. Each runtime image must have an ARM64 build.
+services:
+  model-init:
+    image: ${VLM_INFERENCE_IMAGE:?Set VLM_INFERENCE_IMAGE in .env}
+    platform: linux/arm64
+    user: "0"
+    entrypoint: ["python", "/app/model_init.py"]
+    environment:
+      MODELS_ROOT: /models
+      YOLO_MODELS_DIR: /models/yolo
+      VLM_MODEL_CACHE: /models/hub
+      HF_HUB_CACHE: /models/hub
+      HF_HUB_DISABLE_XET: "1"
+      VLM_MODEL_ID: ${VLM_MODEL_ID:-Qwen/Qwen3-VL-2B-Instruct}
+      VLM_MODEL_ID_4B: ${VLM_MODEL_ID_4B:-Qwen/Qwen3-VL-4B-Instruct}
+      REQUIRED_YOLO_MODELS: ${REQUIRED_YOLO_MODELS:-yolo26n.pt}
+      REQUIRED_VLM_MODELS: ${REQUIRED_VLM_MODELS:-}
+      SKIP_VLM_DOWNLOAD: ${SKIP_VLM_DOWNLOAD:-0}
+    volumes:
+      - ${YOLO_MODELS_DIR:-./models/yolo}:/models/yolo
+      - ${VLM_MODEL_CACHE:-./models/hub}:/models/hub
+    restart: "no"
+
+  vlm-inference-api:
+    image: ${VLM_INFERENCE_IMAGE:?Set VLM_INFERENCE_IMAGE in .env}
+    platform: linux/arm64
+    depends_on:
+      vlm-yolo:
+        condition: service_healthy
+      vlm-tracking:
+        condition: service_healthy
+      vlm-qwen:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+      VLM_SPLIT_SERVICES: "true"
+      SPLIT_DETECTOR_URL: http://vlm-yolo:8001
+      SPLIT_TRACKER_URL: http://vlm-tracking:8002
+      SPLIT_SEMANTIC_URL: http://vlm-qwen:8003
+      VLM_CAPTURE_SOURCE: "0"
+      VLM_CAPTURE_WIDTH: ${VLM_CAPTURE_WIDTH:-1280}
+      VLM_CAPTURE_HEIGHT: ${VLM_CAPTURE_HEIGHT:-720}
+      VLM_CAPTURE_FPS: ${VLM_CAPTURE_FPS:-30}
+    devices:
+      - "${CAPTURE_DEVICE:-/dev/video0}:/dev/video0"
+    group_add:
+      - video
+    volumes:
+      - vlm-gateway-runtime:/app/data
+    restart: unless-stopped
+
+  vlm-yolo:
+    image: ${VLM_YOLO_IMAGE:?Set VLM_YOLO_IMAGE in .env}
+    platform: linux/arm64
+    depends_on:
+      model-init:
+        condition: service_completed_successfully
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+      VLM_DEVICE: ${VLM_YOLO_DEVICE:-cuda:0}
+      VLM_PROFILE: ${VLM_PROFILE:-traffic_realtime.yaml}
+      MODELS_ROOT: /models
+      YOLO_MODELS_DIR: /models/yolo
+      FOOTBALL_TRACKING_ROOT: /opt/tracking
+    volumes:
+      - ${YOLO_MODELS_DIR:-./models/yolo}:/models/yolo:ro
+    restart: unless-stopped
+
+  vlm-tracking:
+    image: ${VLM_TRACKING_IMAGE:?Set VLM_TRACKING_IMAGE in .env}
+    platform: linux/arm64
+    environment:
+      VLM_DEVICE: ${VLM_TRACKING_DEVICE:-cpu}
+      VLM_PROFILE: ${VLM_PROFILE:-traffic_realtime.yaml}
+      TRACKING_ROOT: /opt/tracking
+      FOOTBALL_TRACKING_ROOT: /opt/tracking
+      SPLIT_RUNTIME_DIR: /app/data/split-runtime
+    volumes:
+      - vlm-tracking-runtime:/app/data
+    restart: unless-stopped
+
+  vlm-qwen:
+    image: ${VLM_QWEN_IMAGE:?Set VLM_QWEN_IMAGE in .env}
+    platform: linux/arm64
+    depends_on:
+      model-init:
+        condition: service_completed_successfully
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+      VLM_DEVICE: ${VLM_QWEN_DEVICE:-cuda:0}
+      VLM_PROFILE: ${VLM_PROFILE:-traffic_realtime.yaml}
+      VLM_MODEL_ID: ${VLM_MODEL_ID:-Qwen/Qwen3-VL-2B-Instruct}
+      VLM_MODEL_ID_4B: ${VLM_MODEL_ID_4B:-Qwen/Qwen3-VL-4B-Instruct}
+      VLM_QUANTIZATION: ${VLM_QUANTIZATION:-none}
+      VLM_QUANTIZATION_4B: ${VLM_QUANTIZATION_4B:-8bit}
+      VLM_TORCH_DTYPE: ${VLM_TORCH_DTYPE:-float16}
+      VLM_TORCH_DTYPE_4B: ${VLM_TORCH_DTYPE_4B:-float16}
+      VLM_MODEL_CACHE: /models/hub
+      HF_HUB_CACHE: /models/hub
+      SPLIT_RUNTIME_DIR: /app/data/split-runtime
+    volumes:
+      - ${VLM_MODEL_CACHE:-./models/hub}:/models/hub:ro
+      - vlm-qwen-runtime:/app/data
+    restart: unless-stopped
+
+  vlm-dotnet-api:
+    image: ${VLM_DOTNET_IMAGE:?Set VLM_DOTNET_IMAGE in .env}
+    platform: linux/arm64
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      DISABLE_HTTPS_REDIRECT: "true"
+      ConnectionStrings__DefaultConnection: ${MYSQL_CONNECTION_STRING:?Set MYSQL_CONNECTION_STRING in .env}
+      Minio__Endpoint: ${MINIO_ENDPOINT:?Set MINIO_ENDPOINT in .env}
+      Minio__AccessKey: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY in .env}
+      Minio__SecretKey: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY in .env}
+      Minio__BucketName: ${MINIO_BUCKET:-files}
+      Minio__UseSSL: "false"
+    restart: unless-stopped
+
+  vlm-frontend:
+    image: ${VLM_FRONTEND_IMAGE:?Set VLM_FRONTEND_IMAGE in .env}
+    platform: linux/arm64
+    depends_on:
+      vlm-inference-api:
+        condition: service_started
+      vlm-dotnet-api:
+        condition: service_started
+    ports:
+      - "${VLM_BIND_ADDRESS:-0.0.0.0}:${VLM_PORT:-18080}:80"
+    environment:
+      BACKEND_API_URL: same-origin
+      DOTNET_API_URL: /dotnet-api/
+    restart: unless-stopped
+
+volumes:
+  vlm-gateway-runtime:
+  vlm-tracking-runtime:
+  vlm-qwen-runtime:

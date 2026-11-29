@@ -1,0 +1,69 @@
+name: app-vlm-personal-dev
+services:
+  model-init:
+    build:
+      context: ..
+      dockerfile: services/inference-api/Dockerfile.split-base
+    image: app-vlm-personal-dev/split-base:local
+    user: "0"
+    entrypoint: ["python", "/app/model_init.py"]
+    environment:
+      MODELS_ROOT: /models
+      YOLO_MODELS_DIR: /models/yolo
+      VLM_MODEL_CACHE: /models/hub
+      HF_HUB_CACHE: /models/hub
+      REQUIRED_YOLO_MODELS: ${REQUIRED_YOLO_MODELS:-yolo26s.pt,yolo26n-cls.pt}
+      REQUIRED_VLM_MODELS: ${REQUIRED_VLM_MODELS:-}
+      SKIP_VLM_DOWNLOAD: ${SKIP_VLM_DOWNLOAD:-0}
+    volumes:
+      - ../models/yolo:/models/yolo
+      - ../models/hub:/models/hub
+  vlm-inference-api:
+    build:
+      context: ..
+      dockerfile: services/inference-api/Dockerfile.gateway
+    image: app-vlm-personal-dev/gateway:local
+    environment:
+      VLM_SPLIT_SERVICES: "true"
+      VLM_PROFILE: ${VLM_PROFILE:-traffic_demo_realtime.yaml}
+      VLM_LATEST_FRAME: "true"
+      SPLIT_TRACKER_RESET_TIMEOUT: "30"
+    depends_on:
+      vlm-yolo: {condition: service_healthy}
+      vlm-tracking: {condition: service_healthy}
+      vlm-qwen: {condition: service_healthy}
+  vlm-yolo:
+    build:
+      context: ..
+      dockerfile: services/inference-api/Dockerfile.yolo
+    image: app-vlm-personal-dev/yolo:local
+    environment:
+      VLM_DEVICE: ${VLM_YOLO_DEVICE:-cuda:0}
+      VLM_PROFILE: ${VLM_PROFILE:-traffic_demo_realtime.yaml}
+      YOLO_MODELS_DIR: /models/yolo
+    gpus: all
+    depends_on: {model-init: {condition: service_completed_successfully}}
+    volumes: [../models/yolo:/models/yolo:ro]
+  vlm-tracking:
+    build:
+      context: ..
+      dockerfile: services/inference-api/Dockerfile.tracking
+    image: app-vlm-personal-dev/tracking:local
+    environment:
+      VLM_DEVICE: ${VLM_TRACKING_DEVICE:-cpu}
+      VLM_PROFILE: ${VLM_PROFILE:-traffic_demo_realtime.yaml}
+      YOLO_MODELS_DIR: /models/yolo
+    volumes: [../models/yolo:/models/yolo:ro]
+  vlm-qwen:
+    build:
+      context: ..
+      dockerfile: services/inference-api/Dockerfile.qwen
+    image: app-vlm-personal-dev/qwen:local
+    environment:
+      VLM_DEVICE: ${VLM_QWEN_DEVICE:-cuda:0}
+      VLM_PROFILE: ${VLM_PROFILE:-traffic_demo_realtime.yaml}
+      VLM_MODEL_CACHE: /models/hub
+      HF_HUB_CACHE: /models/hub
+    gpus: all
+    depends_on: {model-init: {condition: service_completed_successfully}}
+    volumes: [../models/hub:/models/hub:ro]

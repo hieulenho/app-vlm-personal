@@ -1,0 +1,41 @@
+.modal-backdrop-custom {
+    background-color: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(2px);
+    z-index: 1050;
+}
+
+.bg-light-blue {
+    background-color: #D1E3F3;
+    /* Light blue from image */
+}
+
+.bg-content-gray {
+    background-color: #f2f2f2;
+}
+
+.form-label {
+    font-weight: 500;
+    color: #333;
+}
+
+.form-control:disabled,
+.form-select:disabled {
+    background-color: #e9ecef;
+    opacity: 1;
+}
+
+/* Custom shadow/border radius from image */
+.modal-content {
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.btn-save {
+    background-color: #5b87f5;
+    border: none;
+    transition: background-color 0.2s;
+}
+
+.btn-save:hover {
+    background-color: #4a75e0;
+}

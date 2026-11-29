@@ -1,0 +1,94 @@
+schema_version: "1.0"
+
+task:
+  id: traffic_demo_realtime
+  name: Traffic demo with stable TrackTrack ReID identities
+  description: >-
+    Quality-oriented traffic demo profile. Uses a larger detector and CNN ReID;
+    semantic labels are attached to canonical identities and reattached only
+    after conservative motion and class gates.
+
+detector:
+  name: yolo26s_coco_traffic_demo
+  backend: ultralytics
+  checkpoint: yolo26s.pt
+  class_ids: [0, 1, 2, 3, 5, 7]
+  tracker_class_ids: [0, 1, 2, 3, 5, 7]
+  preserve_source_classes: true
+  target_class_id: 2
+  target_class_name: vehicle
+  imgsz: 768
+  conf: 0.20
+  iou: 0.65
+  max_det: 300
+  half: true
+  preprocessing:
+    mode: none
+    clahe_clip_limit: 2.0
+    clahe_grid_size: 8
+    low_light_threshold: 65
+
+tracker:
+  name: tracktrack_reid
+  config: configs/trackers/tracktrack_reid_realtime.yaml
+  stabilize_classes: true
+  class_history_frames: 30
+  class_switch_margin: 0.20
+
+identity:
+  enabled: true
+  reattach_window_frames: 60
+  max_center_distance: 0.20
+  min_match_score: 0.78
+  ambiguity_margin: 0.10
+  max_size_ratio: 2.0
+  preserve_semantic_aliases: true
+
+semantic:
+  enabled: true
+  provider: qwen
+  model_id: Qwen/Qwen3-VL-4B-Instruct
+  quantization: 8bit
+  label_mode: closed
+  enable_fine_labels: true
+  allowed_labels: [pedestrian, bicycle, motorcycle, car, van, bus, truck, unknown]
+  label_aliases:
+    person: pedestrian
+    people: pedestrian
+    human: pedestrian
+    motorbike: motorcycle
+    automobile: car
+    auto: car
+    lorry: truck
+  attributes: [color]
+  instruction: >-
+    Refine a visible tracked road user using only repeated visible evidence.
+    Never infer a make, model, or license plate. Body color excludes glass,
+    windows, reflections, lamps, tyres, and clothing.
+  unknown_threshold: 0.75
+  fine_unknown_threshold: 0.72
+  fine_minimum_margin: 0.08
+  fine_minimum_temporal_stability: 0.6
+  fast_label_hint_threshold: 0.65
+  fast_color_hint_threshold: 0.55
+  event_interval_frames: 90
+  events_per_frame: 1
+  max_pending_events: 12
+  minimum_track_age_frames: 15
+  max_evidence_images: 2
+  evidence_interval_frames: 12
+  evidence_collection_delay_seconds: 0.75
+  evidence_layout: panel
+  evidence_panel_width: 512
+  evidence_panel_height: 256
+  evidence_context_fraction: 0.0
+  crop_padding: 0.05
+  minimum_crop_quality: 0.22
+  replacement_quality_margin: 0.07
+
+render:
+  show_confidence: true
+  show_trajectory: true
+  trajectory_length: 24
+  line_thickness: 2
+  font_scale: 0.55

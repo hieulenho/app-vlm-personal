@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "measurement_scope": "Traffic CV foreground only. Replace source with an authorized video. Qwen latency is measured separately.",
+  "runs": [
+    {
+      "id": "traffic_auto_300", "domain": "traffic",
+      "task_config": "configs/tasks/traffic_realtime.yaml",
+      "source": "data/samples/traffic.mp4", "max_frames": 300,
+      "preprocessing_mode": "auto_low_light"
+    },
+    {
+      "id": "traffic_none_300", "domain": "traffic",
+      "task_config": "configs/tasks/traffic_realtime.yaml",
+      "source": "data/samples/traffic.mp4", "max_frames": 300,
+      "preprocessing_mode": "none"
+    }
+  ]
+}

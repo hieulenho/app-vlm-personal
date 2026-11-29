@@ -1,0 +1,15 @@
+# Independent Qwen semantic-labeling image.
+ARG BASE_IMAGE=hieulenho/vlm-split-base:v2026.11.15
+FROM ${BASE_IMAGE}
+
+COPY services/inference_config.py /app/services/inference_config.py
+COPY services/qwen_backend.py /app/services/qwen_backend.py
+COPY services/semantic_service.py /app/services/semantic_service.py
+COPY integration/compact_labels.py /app/integration/compact_labels.py
+
+EXPOSE 8003
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s \
+  CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8003/ready', timeout=10)" || exit 1
+
+ENTRYPOINT ["python", "-m", "uvicorn"]
+CMD ["services.semantic_service:app", "--host", "0.0.0.0", "--port", "8003"]

@@ -1,0 +1,95 @@
+﻿﻿::deep .grid-cell-align-center {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: -4px;
+    margin-bottom: -4px;
+}
+
+::deep .grid-icon {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    min-width: 1rem;
+    min-height: 1rem;
+    background-size: contain;
+    mask-repeat: no-repeat;
+    -webkit-mask-repeat: no-repeat;
+    background-position: center center;
+    background-color: currentColor;
+    vertical-align: middle;
+}
+
+.dxbl-btn-standalone.dxbl-sm {
+    --dxbl-btn-font-size: 0.75rem;
+    --dxbl-btn-line-height: 16px;
+    --dxbl-btn-padding-x: 0.1rem;
+    --dxbl-btn-image-spacing: 0.25rem
+}
+
+::deep .grid-icon-delete {
+    -webkit-mask-image: url("/images/icons/delete.svg");
+    mask-image: url("/images/icons/delete.svg");
+}
+
+::deep .grid-icon-edit {
+    -webkit-mask-image: url("/images/icons/edit.svg");
+    mask-image: url("/images/icons/edit.svg");
+}
+
+::deep .grid-toolbar-new,
+::deep .grid-toolbar-delete,
+::deep .grid-toolbar-save,
+::deep .grid-toolbar-cancel {
+    background-size: contain;
+    mask-repeat: no-repeat;
+    -webkit-mask-repeat: no-repeat;
+    background-position: center center;
+    background-color: currentColor;
+    height: 16px;
+    width: 16px;
+    opacity: 0.7;
+}
+
+::deep .grid-toolbar-new {
+    -webkit-mask-image: url("images/icons/newfile.png");
+    mask-image: url("images/icons/newfile.png");
+}
+
+::deep .grid-toolbar-save {
+    -webkit-mask-image: url("images/icons/save.svg");
+    mask-image: url("images/icons/save.svg");
+}
+
+::deep .grid-toolbar-cancel {
+    -webkit-mask-image: url("images/icons/undo.svg");
+    mask-image: url("images/icons/undo.svg");
+}
+
+::deep .grid-toolbar-search {
+    -webkit-mask-image: url("images/icons/personnel-search.svg");
+    mask-image: url("images/icons/personnel-search.svg");
+}
+
+::deep .grid-toolbar-delete {
+    -webkit-mask-image: url("/images/icons/delete.svg");
+    mask-image: url("/images/icons/delete.svg");
+}
+
+::deep .grid-modified-cell {
+    background-color: rgba(var(--bs-primary-rgb), 0.15) !important;
+}
+
+::deep .grid-disabled-button {
+    pointer-events: none;
+}
+
+::deep .button-icon-new {
+    -webkit-mask-image: url("images/icons/newfile.png");
+    mask-image: url("images/icons/newfile.png");
+}
+
+::deep .button-icon-search {
+    -webkit-mask-image: url("images/icons/personnel-search.svg");
+    mask-image: url("images/icons/personnel-search.svg");
+}

@@ -1,0 +1,76 @@
+﻿@page "/DanhMucDanToc"
+@using ObjectDetection.Api.Models
+@using ObjectDetection.Components;
+@inject IToastService toastService
+@inject IConfiguration Configuration
+@attribute [StreamRendering(true)]
+
+
+<DxFormLayout CssClass="w-100">
+    <DxFormLayoutGroup AnimationType="LayoutAnimationType.Slide" ColSpanMd="8" Caption="Danh mục cấp bậc">
+        
+        <DxGrid @ref="Grid"
+                Data="dm_DanTocs"
+                KeyFieldName="ID_DanToc"
+                ValidationEnabled="false"
+                PageSize="15"
+                PagerPosition="GridPagerPosition.Bottom"
+                PageSizeSelectorVisible="true"
+                PageSizeSelectorItems="@(new int[] { 15,20, 25, 30 })"
+                PageSizeSelectorAllRowsItemVisible="true"
+                PagerSwitchToInputBoxButtonCount="1"
+                PagerVisibleNumericButtonCount="1"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                HighlightRowOnHover="true"
+                FocusedRowEnabled="true" FocusedRowChanged="OnFocusedRowChanged">
+            <Columns>
+                <DxGridDataColumn FieldName="ID_DanToc" Caption="ID" MinWidth="0" Visible="false" />
+                <DxGridDataColumn FieldName="MaDanToc" Caption="Mã" MinWidth="30" Width="30" />
+                <DxGridDataColumn FieldName="TenDanToc" Caption="Tên dân tộc" MinWidth="150" />
+          
+            </Columns>
+        </DxGrid>
+    </DxFormLayoutGroup>
+    <DxFormLayoutGroup AnimationType="LayoutAnimationType.Slide" ColSpanMd="4" >
+        <HeaderContentTemplate>
+            <div style="width:75%">
+                Thông tin chi tiết
+            </div>
+            <div style="width:25%;display: flex;justify-content: flex-end;">
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="New"
+                          IconCssClass="grid-toolbar-new" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Save"
+                          IconCssClass="grid-toolbar-save"
+                          @onclick="()=>OnCreate()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Delete"
+                          IconCssClass="grid-toolbar-delete"
+                          @onclick="()=>OnDelete()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Cancel"
+                          IconCssClass="grid-toolbar-cancel"
+                          @onclick="()=>OnCancel()" />
+            </div>
+        </HeaderContentTemplate>
+       
+        <Items>
+            <DxFormLayoutItem Caption="Mã Dân tộc">
+                <DxTextBox @bind-Text="@MaDanToc" NullText="" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Tên Dân tộc">
+                <DxTextBox @bind-Text="@TenDanToc" NullText="" />
+            </DxFormLayoutItem>
+            
+        </Items>
+    </DxFormLayoutGroup>
+</DxFormLayout>
+
+ <Confirmation ConfirmationMessage="Bạn chắc chắn muốn thực hiện xóa?"
+                  ConfirmationTitle="Xóa dân tộc"
+                  @ref="DeleteConfirmation"
+                  ConfirmationChanged="OnConfirmDelete">
+ </Confirmation>
+

@@ -1,0 +1,39 @@
+experiment:
+  name: football_botsort_reid
+  seed: 42
+  split: all
+dataset:
+  mot_root: data/mot/sportsmot_football
+  split: all
+  seqmap: data/mot/sportsmot_football/seqmaps/all.txt
+detections:
+  cache_config: configs/generated/football/detection_cache.yaml
+  cache_root: outputs/detections/cache/football
+  confidence_threshold: 0.1
+trackers:
+- name: botsort_reid
+  config: configs/trackers/botsort_balanced.yaml
+evaluation:
+  trackeval_config: configs/legacy/football/trackeval.yaml
+  metrics:
+  - HOTA
+  - CLEAR
+  - Identity
+  allow_partial_sequences: false
+benchmark:
+  render_video: false
+  measure_tracker_only: true
+  measure_end_to_end_from_cache: true
+  warmup_sequences: 0
+output:
+  root: outputs/experiments/football_botsort_reid
+  tracks_root: outputs/tracks/football_comparison
+  metrics_root: outputs/metrics/experiments/football_botsort_reid
+  figures_root: outputs/figures/experiments/football_botsort_reid
+  videos_root: outputs/videos/comparison/football_botsort_reid
+runtime:
+  overwrite: false
+  show_window: false
+  fail_fast: true
+  smoke_only: false
+  log_level: INFO

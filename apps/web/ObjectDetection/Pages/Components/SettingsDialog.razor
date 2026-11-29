@@ -1,0 +1,365 @@
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
+@inject IJSRuntime JSRuntime
+
+@if (ShowDialog)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.5); backdrop-filter: blur(2px);" @onclick="Close">
+        <div class="modal-dialog modal-dialog-centered p-2" style="max-width: 600px; height: 90%" @onclick:stopPropagation="true">
+            <div class="modal-content border-0 overflow-hidden h-100 d-flex flex-column p-3">
+                <div class="modal-body p-0 d-flex flex-column">
+
+                    <!-- Top Section: Nguồn dữ liệu (Light Blue Bg) -->
+                    <div class="px-4 py-3 bg-light-blue border-bottom flex-shrink-0">
+                         <div class="row align-items-center">
+                            <label class="col-sm-3 col-form-label fw-bold mb-0">Nguồn dữ liệu</label>
+                            <div class="col-sm-9">
+                                <select class="form-select bg-white border-0 shadow-sm" @onchange="OnSourceChange" value="@selectedSource">
+                                    <option value="1">Dữ liệu từ Video</option>
+                                    <option value="3">Capture Màn hình trực tiếp (HDMI / USB Capture)</option>
+                                    <option value="4">Màn hình mở rộng (máy phát triển)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Content (Gray Bg) -->
+                    <div class="px-4 py-4 bg-content-gray flex-grow-1 overflow-auto">
+                        @if (selectedSource == "0") // UAV
+                        {
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label">Link truy cập:</label>
+                                <div class="col-sm-9">
+                                    <input type="text" class="form-control" @bind="uavLink" />
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label">Độ phân giải:</label>
+                                <div class="col-sm-9">
+                                    <select class="form-select" @bind="uavResolution">
+                                        <option value="1080p">1080p</option>
+                                        <option value="720p">720p</option>
+                                        <option value="480p">480p</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label">Tốc độ truyền:</label>
+                                <div class="col-sm-9">
+                                    <input type="text" class="form-control" value="1Mbps" disabled />
+                                </div>
+                            </div>
+                        }
+                        else if (selectedSource == "2") // Camera / OBS
+                        {
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Thiết bị:</label>
+                                <div class="col-sm-9">
+                                    <textarea class="form-control" disabled rows="2" style="background-color: #f8f9fa;">Được cấp luồng trực tiếp từ trình duyệt. Khi bấm Lưu, hãy cho phép quyền mở máy ảnh (USB HDMI Capture / Webcam / OBS Virtual Camera).</textarea>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Mô hình:</label>
+                                <div class="col-sm-9">
+                                    <select class="form-select border-primary shadow-sm" @bind="selectedModel">
+                                        <option value="vlm_qwen2b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-2B (FP16, Khuyến nghị)</option>
+                                        <option value="vlm_qwen4b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-4B (8-bit, Chính xác cao)</option>
+                                    </select>
+                                    <small class="text-danger fw-bold d-block mt-1"><i class="bi bi-info-circle"></i> Chế độ VLM Realtime tự động theo vết (TrackTrack) và gán nhãn sâu (chủng loại + màu sắc) từ Qwen-VL.</small>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Sử dụng GPU:</label>
+                                <div class="col-sm-9 d-flex align-items-center gap-2">
+                                    <input type="checkbox" @bind="useGpu" />
+                                    <span class="text-muted">Bật nếu máy có GPU NVIDIA và driver/CUDA tương thích.</span>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">TensorRT:</label>
+                                <div class="col-sm-9 d-flex align-items-center gap-2">
+                                    <input type="checkbox" @bind="useTensorRt" disabled="@(!useGpu)" />
+                                    <span class="text-muted">Tăng tốc khi dùng GPU (nếu môi trường hỗ trợ). Tự fallback khi lỗi.</span>
+                                </div>
+                            </div>
+                        }
+                        else if (selectedSource == "4") // Browser extended-display capture (development laptop)
+                        {
+                            <div class="alert alert-info">
+                                Trình duyệt sẽ hỏi bạn chọn màn hình/cửa sổ. Hãy chọn đúng màn hình mở rộng và không chọn cửa sổ app để tránh vòng lặp hình ảnh.
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Mô hình:</label>
+                                <div class="col-sm-9">
+                                    <select class="form-select border-primary shadow-sm" @bind="selectedModel">
+                                        <option value="vlm_qwen2b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-2B (Khuyến nghị)</option>
+                                        <option value="vlm_qwen4b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-4B</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Sử dụng GPU:</label>
+                                <div class="col-sm-9 d-flex align-items-center gap-2">
+                                    <input type="checkbox" @bind="useGpu" />
+                                    <span class="text-muted">Bật nếu máy phát triển có GPU NVIDIA.</span>
+                                </div>
+                            </div>
+                        }
+                        else if (selectedSource == "3") // Direct HDMI / USB Screen Capture on Host/Jetson
+                        {
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Cổng Capture:</label>
+                                <div class="col-sm-9">
+                                    <div class="form-control">HDMI / USB Capture đã cấu hình</div>
+                                    <small class="text-muted d-block mt-1">Tự động sử dụng CaptureBridge trên máy xử lý hoặc nguồn Linux đã cấu hình. Không chụp màn hình ứng dụng.</small>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Mô hình:</label>
+                                <div class="col-sm-9">
+                                    <select class="form-select border-primary shadow-sm" @bind="selectedModel">
+                                        <option value="vlm_qwen2b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-2B (FP16, Khuyến nghị)</option>
+                                        <option value="vlm_qwen4b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-4B (8-bit, Chính xác cao)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Sử dụng GPU:</label>
+                                <div class="col-sm-9 d-flex align-items-center gap-2">
+                                    <input type="checkbox" @bind="useGpu" />
+                                    <span class="text-muted">Bật nếu máy có GPU NVIDIA / Jetson Orin.</span>
+                                </div>
+                            </div>
+                        }
+                        else // Video
+                        {
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label">Đường dẫn:</label>
+                                <div class="col-sm-9 position-relative">
+                                    <input type="text"
+                                           class="form-control"
+                                           value="@videoFileName"
+                                           readonly
+                                           @onclick="TriggerFilePicker"
+                                           style="cursor: pointer; background-color: white;"
+                                           placeholder="Bấm để chọn file video..." />
+                                    <input type="file"
+                                           @ref="fileInputRef"
+                                           accept="video/*"
+                                           style="display: none;"
+                                           @onchange="HandleFileSelected" />
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label">Độ phân giải:</label>
+                                <div class="col-sm-9">
+                                    <input type="text" class="form-control" value="@videoResolution" disabled />
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label">Định dạng:</label>
+                                <div class="col-sm-9">
+                                    <input type="text" class="form-control" value="@videoFormat" disabled />
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Mô hình:</label>
+                                <div class="col-sm-9">
+                                    <select class="form-select" @bind="selectedModel">
+                                        <option value="vlm_qwen2b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-2B (FP16, Khuyến nghị)</option>
+                                        <option value="vlm_qwen4b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-4B (8-bit, Chính xác cao)</option>
+                                    </select>
+                                    <small class="text-muted">Chọn VLM Realtime để vừa theo vết vừa gán nhãn sâu Qwen-VL theo thời gian thực.</small>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">Sử dụng GPU:</label>
+                                <div class="col-sm-9 d-flex align-items-center gap-2">
+                                    <input type="checkbox" @bind="useGpu" />
+                                    <span class="text-muted">Bật nếu máy có GPU NVIDIA và driver/CUDA tương thích.</span>
+                                </div>
+                            </div>
+                            <div class="row mb-3 align-items-center">
+                                <label class="col-sm-3 col-form-label fw-bold">TensorRT:</label>
+                                <div class="col-sm-9 d-flex align-items-center gap-2">
+                                    <input type="checkbox" @bind="useTensorRt" disabled="@(!useGpu)" />
+                                    <span class="text-muted">Tăng tốc khi dùng GPU (nếu môi trường hỗ trợ). Tự fallback khi lỗi.</span>
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Spacer to mimic the empty space at bottom of modal body in image -->
+                        <div style="min-height: 15rem;"></div>
+                    </div>
+                </div>
+
+                <!-- Footer Button -->
+                <div class="modal-footer p-0 border-0">
+                    <button type="button" class="btn btn-save w-100 m-0 rounded-0 fw-bold d-flex align-items-center justify-content-center gap-2 text-white"
+                            style="height: 50px;" @onclick="SaveAndClose" disabled="@isProcessing">
+                        @if (isProcessing)
+                        {
+                            <span class="spinner-border spinner-border-sm text-light" role="status" aria-hidden="true"></span>
+                            <span>Đang xử lý video...</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-floppy"></i> <span>Lưu</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    public bool ShowDialog { get; set; } = false;
+    private string selectedSource = "1"; // 0: UAV, 1: Video, 2: Camera, 3: Direct HDMI/USB Capture
+    private bool isProcessing = false;
+
+    // UAV Data
+    private string uavLink = "192.168.1.112:8080";
+    private string uavResolution = "1080p";
+
+    // Direct Capture Data
+    private string captureDevice = "0";
+
+    // Video Data
+    private string videoFileName = "";
+    private string videoObjectUrl = "";
+    private string videoResolution = "";
+    private string videoFormat = "";
+    private string selectedModel = "vlm_qwen2b"; // Default: VLM Realtime (Qwen3-VL-2B + TrackTrack)
+    private bool useGpu = true;
+    private bool useTensorRt = false;
+    private ElementReference fileInputRef;
+
+    // Event để truyền video URL về trang chính
+    [Parameter]
+    public EventCallback<VideoSelectionArgs> OnVideoSelected { get; set; }
+
+    // Event để kết nối camera khi chọn UAV/Camera/DirectCapture
+    [Parameter]
+    public EventCallback<CameraSelectionArgs> OnCameraSelected { get; set; }
+
+    public void Show()
+    {
+        ShowDialog = true;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if (isProcessing) return; // Prevent closing while processing
+        ShowDialog = false;
+        StateHasChanged();
+    }
+
+    private async Task SaveAndClose()
+    {
+        var effectiveUseTensorRt = useGpu && useTensorRt;
+
+        if (selectedSource == "1" && !string.IsNullOrEmpty(videoFileName))
+        {
+            isProcessing = true;
+            StateHasChanged();
+
+            isProcessing = false;
+
+            if (!string.IsNullOrEmpty(videoObjectUrl))
+            {
+                await OnVideoSelected.InvokeAsync(new VideoSelectionArgs
+                {
+                    Url = videoObjectUrl,
+                    Model = selectedModel,
+                    UseGpu = useGpu,
+                    UseTensorRt = effectiveUseTensorRt
+                });
+                ShowDialog = false;
+            }
+            StateHasChanged();
+        }
+        else if (selectedSource == "3" || selectedSource == "4")
+        {
+            await OnCameraSelected.InvokeAsync(new CameraSelectionArgs
+            {
+                Model = selectedModel,
+                UseGpu = useGpu,
+                UseTensorRt = effectiveUseTensorRt,
+                IsDirectCapture = selectedSource == "3",
+                IsScreenCapture = selectedSource == "4",
+                CaptureDevice = captureDevice
+            });
+            ShowDialog = false;
+            StateHasChanged();
+        }
+        else if (selectedSource == "0" || selectedSource == "2")
+        {
+            // Browser Camera / OBS / Capture Card mode
+            await OnCameraSelected.InvokeAsync(new CameraSelectionArgs
+            {
+                Model = selectedModel,
+                UseGpu = useGpu,
+                UseTensorRt = effectiveUseTensorRt,
+                IsDirectCapture = false,
+                CaptureDevice = "0"
+            });
+            ShowDialog = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OnSourceChange(ChangeEventArgs e)
+    {
+        selectedSource = e.Value?.ToString() ?? "0";
+    }
+
+    private async Task TriggerFilePicker()
+    {
+        if (isProcessing) return;
+        await JSRuntime.InvokeVoidAsync("triggerFileInput", fileInputRef);
+    }
+
+    private async Task HandleFileSelected(ChangeEventArgs e)
+    {
+        // Lấy thông tin file từ JavaScript (metadata)
+        var fileInfo = await JSRuntime.InvokeAsync<VideoFileInfo>("getVideoFileInfo", fileInputRef);
+
+        if (fileInfo != null && !string.IsNullOrEmpty(fileInfo.Name))
+        {
+            videoFileName = fileInfo.Name;
+            videoObjectUrl = fileInfo.ObjectUrl;
+            videoFormat = fileInfo.Format;
+            videoResolution = fileInfo.Resolution;
+            StateHasChanged();
+        }
+    }
+
+    public class VideoFileInfo
+    {
+        public string Name { get; set; } = "";
+        public string ObjectUrl { get; set; } = "";
+        public string Format { get; set; } = "";
+        public string Resolution { get; set; } = "";
+    }
+
+    public class VideoSelectionArgs
+    {
+        public string Url { get; set; } = "";
+        public string Model { get; set; } = "vlm_qwen2b";
+        public bool UseGpu { get; set; } = true;
+        public bool UseTensorRt { get; set; }
+    }
+
+    public class CameraSelectionArgs
+    {
+        public string Model { get; set; } = "vlm_qwen2b";
+        public bool UseGpu { get; set; } = true;
+        public bool UseTensorRt { get; set; }
+        public bool IsDirectCapture { get; set; }
+        public bool IsScreenCapture { get; set; }
+        public string CaptureDevice { get; set; } = "0";
+    }
+}

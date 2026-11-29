@@ -1,0 +1,401 @@
+@page "/danhsachdoituong"
+@using ObjectDetection.Models.DTOs
+@using ObjectDetection.Services
+@using ObjectDetection.Pages.Components
+@inject IDoiTuongService DoiTuongService
+@inject NavigationManager Navigation
+
+<div class="p-2 d-flex flex-column overflow-hidden h-100">
+    <div class="d-flex flex-column px-4 py-2 flex-grow-1 overflow-hidden rounded-3 ds-content-wrapper ">
+        <div class="d-flex justify-content-between align-items-center mb-2 mt-3 flex-shrink-0">
+            <h5 class="text-uppercase m-0 ds-title"
+                style="font-size: 14px !important; font-weight: 700;">
+                Danh sách đối tượng nhận dạng
+            </h5>
+
+            <div class="d-flex gap-2">
+                <button class="btn d-flex align-items-center gap-2 fw-medium btn-add-custom" @onclick="() => dialog.Show()">
+                    <i class="bi bi-plus-lg icon-default"></i>
+                    <i class="bi bi-plus-circle icon-hover"></i>
+                    Thêm mới
+                </button>
+
+                <button class="btn btn-danger d-flex align-items-center gap-2"
+                        style="height: 2.3rem;" @onclick="GoHome">
+                    <i class="bi bi-x-lg"></i> 
+                    Đóng
+                </button>
+            </div>
+        </div>
+
+        <form class="d-flex gap-2 mb-2 flex-shrink-0" role="search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+            <input type="search" class="form-control" aria-label="Tìm theo tên hoặc nhãn" placeholder="Tìm theo tên hoặc nhãn…" @bind="searchInput" @bind:event="oninput" />
+            <button class="btn btn-primary text-nowrap" type="submit">Tìm kiếm</button>
+            @if (searchTerm.Length > 0 || searchInput.Length > 0)
+            {
+                <button class="btn btn-light text-nowrap" type="button" @onclick="ClearSearchAsync">Xóa bộ lọc</button>
+            }
+        </form>
+        @if (!loadFailed && danhSach != null && searchTerm.Length > 0 && TotalCount == 0)
+        {
+            <p role="status">Không tìm thấy đối tượng phù hợp.</p>
+        }
+        @if (loadFailed) { <div class="alert alert-danger" role="alert">Không tải được danh sách đã lưu. Kiểm tra API và cấu hình MySQL/MinIO. <button class="btn btn-sm btn-outline-danger" @onclick="LoadDataAsync">Thử lại</button></div> }
+        @if (danhSach == null)
+        {
+            <div class="flex-grow-1 d-flex align-items-center justify-content-center">
+                <div class="spinner-border text-primary" role="status"></div>
+            </div>
+        }
+        else
+        {
+            <div class="flex-grow-1 overflow-auto">
+                <div class="row m-0">
+                    @{
+                        var pagedItems = GetPagedItems().ToList();
+                        var firstColumnItems = pagedItems.Take(8).ToList();
+                        var secondColumnItems = pagedItems.Skip(8).Take(8).ToList();
+                    }
+                    @* cột 1 *@
+                    <div class="col-12 col-md-6 ps-0">
+                        @foreach (var item in firstColumnItems)
+                        {
+                            <div class="card mb-3 ds-item-card cursor-pointer" style="height: 5.625rem" @onclick="() => detailDialog.Show(item)">
+                                <div class="card-body">
+                                    <div class="ds-item-row">
+
+                                        <div class="fw-bold text-dark col-id">@item.IdDoiTuong</div>
+
+                                        <div class="flex-shrink-0 mx-2">
+                                            <img src="@(string.IsNullOrEmpty(item.LinkAnhDaiDienMinio) ? "https://th.bing.com/th/id/R.c0ad9b74f9938e76872b8df39bad8bc1?rik=KA6XyWb1jAM2ig&riu=http%3a%2f%2fmedia.vietq.vn%2ffiles%2fhe-thong-phong-khong-pantsir-s1-nga-2.jpg&ehk=F8eaRGXCtvi2D3KywNOHyuqQVJF6uCSyKcBbhRQDQ2A%3d&risl=&pid=ImgRaw&r=0"
+                                                                                                                                        : item.LinkAnhDaiDienMinio)"
+                                                 class="object-fit-cover img-avatar"
+                                                 alt="@item.TenDoiTuong" />
+                                        </div>
+
+                                        <div class="fw-bold text-dark col-label me-2" style="width: 30%">
+                                            @item.TenDoiTuong
+                                        </div>
+
+                                        <div class="text-dark col-label w-25 overflow-hidden me-4 text-truncate-custom">
+                                            @((MarkupString)(item.MoTa ?? ""))
+                                        </div>
+
+                                        <div class="fw-bold text-dark col-label flex-grow-1">
+                                            @(item.Nhan ?? "---")
+                                        </div>
+
+                                        <div class="d-flex align-items-center" @onclick:stopPropagation="true">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" 
+                                                 class="fs-5 cursor-pointer btn-color btn-edit" @onclick="() => dialog.Show(item)">
+                                                <path fill-rule="evenodd" clip-rule="evenodd" d="M15.1369 3.46967C14.9963 3.32902 14.8055 3.25 14.6066 3.25C14.4077 3.25 14.2169 3.32902 14.0763 3.46967L4.88388 12.6621C4.78965 12.7563 4.72223 12.8739 4.68856 13.0028L3.68856 16.8313C3.62127 17.0889 3.69561 17.3629 3.88388 17.5511C4.07215 17.7394 4.34614 17.8138 4.60375 17.7465L8.43218 16.7465C8.56111 16.7128 8.67874 16.6454 8.77297 16.5511L17.9654 7.35876C18.2582 7.06586 18.2582 6.59099 17.9654 6.2981L15.1369 3.46967ZM6.08843 13.5788L14.6066 5.06066L16.3744 6.82843L7.8562 15.3466L5.46344 15.9716L6.08843 13.5788Z" fill="currentColor" />
+                                                <path d="M4 19.25C3.58579 19.25 3.25 19.5858 3.25 20C3.25 20.4142 3.58579 20.75 4 20.75H19C19.4142 20.75 19.75 20.4142 19.75 20C19.75 19.5858 19.4142 19.25 19 19.25H4Z" fill="currentColor" />
+                                            </svg>
+                                            <i class="bi bi-x-lg fs-5 cursor-pointer ms-3 btn-color btn-delete" @onclick="() => ShowDeleteConfirmation(item)"></i>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    @* cột 2 *@
+                    <div class="col-12 col-md-6 pe-0">
+                        @foreach (var item in secondColumnItems)
+                        {
+                            <div class="card mb-3 ds-item-card cursor-pointer" style="height: 5.625rem" @onclick="() => detailDialog.Show(item)">
+                                <div class="card-body">
+                                    <div class="ds-item-row">
+
+                                        <div class="fw-bold text-dark col-id">@item.IdDoiTuong</div>
+
+                                        <div class="flex-shrink-0 mx-2">
+                                            <img src="@(string.IsNullOrEmpty(item.LinkAnhDaiDienMinio) ? "https://th.bing.com/th/id/R.c0ad9b74f9938e76872b8df39bad8bc1?rik=KA6XyWb1jAM2ig&riu=http%3a%2f%2fmedia.vietq.vn%2ffiles%2fhe-thong-phong-khong-pantsir-s1-nga-2.jpg&ehk=F8eaRGXCtvi2D3KywNOHyuqQVJF6uCSyKcBbhRQDQ2A%3d&risl=&pid=ImgRaw&r=0"
+                                                                                                                                                                                          : item.LinkAnhDaiDienMinio)"
+                                                 class="object-fit-cover img-avatar"
+                                                 alt="@item.TenDoiTuong" />
+                                        </div>
+
+                                        <div class="fw-bold text-dark col-label" style="width: 30%">
+                                            @item.TenDoiTuong
+                                        </div>
+
+                                        <div class="text-dark col-label w-25 overflow-hidden me-4 text-truncate-custom">
+                                            @((MarkupString)(item.MoTa ?? ""))
+                                        </div>
+
+                                        <div class="fw-bold text-dark col-label flex-grow-1">
+                                            @(item.Nhan ?? "---")
+                                        </div>
+
+                                        <div class="d-flex align-items-center" @onclick:stopPropagation="true">
+                                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"
+                                                 class="fs-5 cursor-pointer btn-color btn-edit" @onclick="() => dialog.Show(item)">
+                                                <path fill-rule="evenodd" clip-rule="evenodd" d="M15.1369 3.46967C14.9963 3.32902 14.8055 3.25 14.6066 3.25C14.4077 3.25 14.2169 3.32902 14.0763 3.46967L4.88388 12.6621C4.78965 12.7563 4.72223 12.8739 4.68856 13.0028L3.68856 16.8313C3.62127 17.0889 3.69561 17.3629 3.88388 17.5511C4.07215 17.7394 4.34614 17.8138 4.60375 17.7465L8.43218 16.7465C8.56111 16.7128 8.67874 16.6454 8.77297 16.5511L17.9654 7.35876C18.2582 7.06586 18.2582 6.59099 17.9654 6.2981L15.1369 3.46967ZM6.08843 13.5788L14.6066 5.06066L16.3744 6.82843L7.8562 15.3466L5.46344 15.9716L6.08843 13.5788Z" fill="currentColor" />
+                                                <path d="M4 19.25C3.58579 19.25 3.25 19.5858 3.25 20C3.25 20.4142 3.58579 20.75 4 20.75H19C19.4142 20.75 19.75 20.4142 19.75 20C19.75 19.5858 19.4142 19.25 19 19.25H4Z" fill="currentColor" />
+                                            </svg>
+                                            <i class="bi bi-x-lg fs-5 cursor-pointer ms-3 btn-color btn-delete" @onclick="() => ShowDeleteConfirmation(item)"></i>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @if (TotalPages > 1)
+            {
+                <nav aria-label="Page navigation" class="flex-shrink-0 d-flex justify-content-end">
+                    <ul class="pagination pagination-custom gap-2 m-0 d-flex align-items-center justify-content-center" 
+                        style="border: none !important; box-shadow: none !important;">
+                        <li class="page-item @(CurrentPage == 1 ? "disabled" : "")">
+                            <button class="page-link border-0 text-secondary button-hover cursor-pointer" @onclick="() => ChangePage(CurrentPage - 1)">
+                                <i class="bi bi-chevron-left"></i>
+                            </button>
+                        </li>
+                        
+                        @foreach (var pageNumber in GetPageList())
+                        {
+                            if (pageNumber == -1)
+                            {
+                                <li class="page-item disabled">
+                                    <span class="page-link border-0 text-secondary bg-transparent">...</span>
+                                </li>
+                            }
+                            else
+                            {
+                                <li class="page-item @(CurrentPage == pageNumber ? "active" : "")">
+                                    <button class="page-link rounded fw-medium cursor-pointer" style="min-width: 32px; height: 32px;" @onclick="() => ChangePage(pageNumber)">@pageNumber</button>
+                                </li>
+                            }
+                        }
+
+                        <li class="page-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                            <button class="page-link border-0 text-secondary button-hover cursor-pointer" @onclick="() => ChangePage(CurrentPage + 1)">
+                                <i class="bi bi-chevron-right"></i>
+                            </button>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        }
+    </div>
+</div>
+
+@if (showDeleteConfirmation)
+{
+    <div class="modal-backdrop fade show" style="background-color: rgba(0,0,0,0.5); z-index: 1050;" @onclick="CancelDelete"></div>
+    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055;" @onclick="CancelDelete">
+        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content rounded-2 shadow border-0" style="max-width: 500px;">
+                <div class="modal-body p-4">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="text-warning flex-shrink-0">
+                            <i class="bi bi-exclamation-circle-fill" style="font-size: 1.5rem;"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <h5 class="fw-bold mb-2">Xóa Dữ liệu</h5>
+                            <p class="text-secondary mb-0">Bạn có chắc muốn xóa đối tượng này không?</p>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <button class="btn btn-light border text-secondary fw-medium px-3" @onclick="CancelDelete">Hủy</button>
+                        <button class="btn btn-danger text-white fw-medium px-3" @onclick="ConfirmDelete">Xóa</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (showSuccessPopup)
+{
+    <div class="modal-backdrop fade show" style="background-color: rgba(0,0,0,0.5); z-index: 1059;" @onclick="() => showSuccessPopup = false"></div>
+    <div class="position-fixed top-50 start-50 translate-middle shadow bg-white rounded-2 py-3 px-4 d-flex align-items-center gap-3" 
+         style="z-index: 1060; min-width: 350px;">
+        <div class="text-success d-flex align-items-center">
+             <i class="bi bi-check-circle-fill" style="font-size: 1.75rem;"></i>
+        </div>
+        <div class="text-dark fs-6">
+            Đã xóa đối tượng thành công!
+        </div>
+    </div>
+}
+
+<DoiTuongDialog @ref="dialog" OnSave="ReloadList" />
+<ChiTietDoiTuongDialog @ref="detailDialog" />
+
+
+@code {
+    [Parameter] public EventCallback OnDismiss { get; set; }
+    private async Task GoHome() { if (OnDismiss.HasDelegate) await OnDismiss.InvokeAsync(); else Navigation.NavigateTo("/"); }
+    private DoiTuongDialog dialog;
+    private ChiTietDoiTuongDialog detailDialog;
+    private List<DoiTuongDto>? danhSach;
+    private bool loadFailed;
+    private int CurrentPage = 1;
+    private const int PageSize = 16; 
+    private int TotalCount = 0;
+    
+    // Popup states
+    private bool showDeleteConfirmation = false;
+    private bool showSuccessPopup = false;
+    private DoiTuongDto? itemToDelete;
+
+    private int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private string searchInput = "";
+    private string searchTerm = "";
+    private int loadVersion;
+    private Task SearchAsync()
+    {
+        searchTerm = searchInput.Trim();
+        CurrentPage = 1;
+        return LoadDataAsync();
+    }
+    private Task ClearSearchAsync()
+    {
+        searchInput = "";
+        return SearchAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        var version = ++loadVersion;
+        try
+        {
+            loadFailed = false;
+            var result = await DoiTuongService.GetPagedAsync(CurrentPage, PageSize, searchTerm);
+            if (version != loadVersion) return;
+            if (result != null)
+            {
+                danhSach = result.Items;
+                TotalCount = result.TotalCount;
+            }
+            else 
+            {
+                danhSach = new List<DoiTuongDto>();
+                TotalCount = 0;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (version != loadVersion) return;
+            loadFailed = true;
+            Console.WriteLine($"Error loading data: {ex.Message}");
+            danhSach = new List<DoiTuongDto>();
+            TotalCount = 0;
+        }
+    }
+
+    private async Task ReloadList()
+    {
+        // Keep current page
+        await LoadDataAsync();
+    }
+
+    // Delete Logic
+    private void ShowDeleteConfirmation(DoiTuongDto item)
+    {
+        itemToDelete = item;
+        showDeleteConfirmation = true;
+    }
+
+    private void CancelDelete()
+    {
+        showDeleteConfirmation = false;
+        itemToDelete = null;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        if (itemToDelete != null)
+        {
+            var success = await DoiTuongService.DeleteAsync(itemToDelete.IdDoiTuong);
+            if (success)
+            {
+                showDeleteConfirmation = false;
+                itemToDelete = null;
+                await LoadDataAsync(); // Reload current page
+                
+                showSuccessPopup = true;
+                StateHasChanged();
+                
+                await Task.Delay(2000);
+                showSuccessPopup = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private IEnumerable<DoiTuongDto> GetPagedItems()
+    {
+        // Data is already paged from server
+        if (danhSach == null) return Enumerable.Empty<DoiTuongDto>();
+        return danhSach;
+    }
+
+    private async Task ChangePage(int page)
+    {
+        if (page < 1 || page > TotalPages) return;
+        CurrentPage = page;
+        await LoadDataAsync();
+    }
+
+    private List<int> GetPageList()
+    {
+        var pages = new List<int>();
+        // Nếu tổng số trang <= 5 thì hiện hết. 
+        // Nếu > 5 thì sẽ hiện dấu ... 
+        if (TotalPages <= 5)
+        {
+            for (int i = 1; i <= TotalPages; i++)
+            {
+                pages.Add(i);
+            }
+        }
+        else
+        {
+            // Always show first page
+            pages.Add(1);
+
+            // Calculate range around current page
+            int start = Math.Max(2, CurrentPage - 1);
+            int end = Math.Min(TotalPages - 1, CurrentPage + 1);
+
+            // Check if we need dots before the range
+            if (start > 2)
+            {
+                pages.Add(-1); // -1 represents "..."
+            }
+
+            // Add the range
+            for (int i = start; i <= end; i++)
+            {
+                pages.Add(i);
+            }
+
+            // Check if we need dots after the range
+            if (end < TotalPages - 1)
+            {
+                pages.Add(-1); // -1 represents "..."
+            }
+
+            // Always show last page
+            if (TotalPages > 1)
+            {
+                pages.Add(TotalPages);
+            }
+        }
+        return pages;
+    }
+}

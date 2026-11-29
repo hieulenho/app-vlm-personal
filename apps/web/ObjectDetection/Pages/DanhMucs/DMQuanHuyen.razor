@@ -1,0 +1,112 @@
+﻿@page "/DanhMucQuanHuyen"
+@using ObjectDetection.Api.Models
+@using ObjectDetection.Components;
+@inject IToastService toastService
+@inject IConfiguration Configuration
+@attribute [StreamRendering(true)]
+
+
+<DxFormLayout CssClass="w-100">
+    <DxFormLayoutGroup AnimationType="LayoutAnimationType.Slide" ColSpanMd="8" Caption="Danh mục cấp bậc">
+        
+        <DxGrid @ref="Grid"
+                Data="crr_Huyens"
+                KeyFieldName="MaQuanHuyen"
+                ValidationEnabled="false"
+                PageSize="15"
+                PagerPosition="GridPagerPosition.Bottom"
+                PageSizeSelectorVisible="true"
+                PageSizeSelectorItems="@(new int[] { 15,20, 25, 30,40,50 })"
+                PageSizeSelectorAllRowsItemVisible="true"
+                PagerSwitchToInputBoxButtonCount="1"
+                PagerVisibleNumericButtonCount="1"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                HighlightRowOnHover="true"
+                FocusedRowEnabled="true" FocusedRowChanged="OnFocusedRowChanged">
+            <ToolbarTemplate>
+                <DxToolbar ItemRenderStyleMode="ToolbarRenderStyleMode.Plain">
+                    <Items>
+                        <DxToolbarItem BeginGroup="true" Alignment="ToolbarItemAlignment.Left">
+                            <Template Context="toolbar_item_context">
+                                <div class="d-flex flex-row align-items-center h-100">
+                                    <div class="me-2">Tỉnh thành:</div>
+                                    <DxComboBox Data="@DM_TinhThanhs" NullText="Tỉnh thành phố"
+                                                TextFieldName="@nameof(tinhThanh.TenTinh)"
+                                                Value="@tinhThanh"
+                                                CssClass="cw-480"
+                                                
+                                                EditFormat="{0}"
+                                                ValueChanged="@((DM_TinhThanh tinhthanh) => SelectedTinhThanh(tinhthanh))">
+                                        <Columns>
+                                            <DxListEditorColumn FieldName="@nameof(tinhThanh.TenTinh)" Caption="Tên tỉnh thành phố" />
+                                        </Columns>
+                                    </DxComboBox>
+                                </div>
+                            </Template>
+                        </DxToolbarItem>
+                        
+                    </Items>
+                </DxToolbar>  
+            </ToolbarTemplate>
+            <Columns>
+                <DxGridDataColumn FieldName="MaQuanHuyen" Caption="Mã" MinWidth="60" Width="10%" />
+                <DxGridDataColumn FieldName="TenQuanHuyen" Caption="Tên Quận huyện" MinWidth="350" Width="90%" />
+                @* <DxGridDataColumn FieldName="" Caption="Tên Quận huyện" MinWidth="150" />
+                <DxGridDataColumn FieldName="TenTinh" Caption="Tên Tỉnh thành" MinWidth="150" /> *@
+            </Columns>
+        </DxGrid>
+    </DxFormLayoutGroup>
+    <DxFormLayoutGroup AnimationType="LayoutAnimationType.Slide" ColSpanMd="4" >
+        <HeaderContentTemplate>
+            <div style="width:75%">
+                Thông tin chi tiết
+            </div>
+            <div style="width:25%;display: flex;justify-content: flex-end;">
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="New"
+                          IconCssClass="grid-toolbar-new" @onclick="()=>OnNewClick()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Save"
+                          IconCssClass="grid-toolbar-save"
+                          @onclick="()=>OnCreate()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Delete"
+                          IconCssClass="grid-toolbar-delete"
+                          @onclick="()=>OnDelete()" />
+                <DxButton RenderStyle="ButtonRenderStyle.Link"
+                          Text="Cancel"
+                          IconCssClass="grid-toolbar-cancel"
+                          @onclick="()=>OnCancel()" />
+            </div>
+        </HeaderContentTemplate>
+       
+        <Items>
+            <DxFormLayoutItem Caption="Mã quận huyện" ColSpanMd="12">
+                <DxTextBox @bind-Text="@MaQuanHuyen" NullText="" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Tên quận huyện" ColSpanMd="12">
+                <DxTextBox @bind-Text="@TenQuanHuyen" NullText="" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Tỉnh thành phố" ColSpanMd="12">
+                <DxComboBox Data="@DM_TinhThanhs" NullText="Tỉnh thành phố"
+                            TextFieldName="@nameof(tinhThanh.TenTinh)"
+                            Value="@tinhThanh"
+                            CssClass="cw-480"
+                            EditFormat="{0}"
+                            ValueChanged="@((DM_TinhThanh tinhthanh) => SelectedTinhThanh(tinhthanh))">
+                    <Columns>
+                        <DxListEditorColumn FieldName="@nameof(tinhThanh.TenTinh)" Caption="Tên tỉnh thành phố" />
+                    </Columns>
+                </DxComboBox>
+            </DxFormLayoutItem>
+        </Items>
+    </DxFormLayoutGroup>
+</DxFormLayout>
+
+ <Confirmation ConfirmationMessage="Bạn chắc chắn muốn thực hiện xóa?"
+                  ConfirmationTitle="Xóa quận huyện"
+                  @ref="DeleteConfirmation"
+                  ConfirmationChanged="OnConfirmDelete">
+ </Confirmation>
+

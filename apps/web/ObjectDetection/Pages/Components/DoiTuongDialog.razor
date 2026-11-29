@@ -1,0 +1,296 @@
+@using ObjectDetection.Models.DTOs
+@using Microsoft.AspNetCore.Components.Forms
+@using ObjectDetection.Services
+@using Blazored.TextEditor
+@inject IDoiTuongService DoiTuongService
+
+
+@if (ShowDialog)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0, 0, 0, 0.2); backdrop-filter: blur(5px); z-index: 1055;">
+        <div class="modal-dialog modal-dialog-centered d-flex flex-column" style="max-width: 92vw; height: 90%;">
+            <div class="modal-content border-0 shadow-lg d-flex flex-column flex-grow-1 overflow-hidden">
+                <div class="modal-header border-bottom-0 pb-0 justify-content-center position-relative flex-shrink-0">
+                    <h5 class="modal-title fw-bold text-uppercase"
+                        style="font-size: 20px; font-weight: 900; line-height: 22px">
+                        @Title
+                    </h5>
+                </div>
+                <div class="modal-body px-1 py-2 flex-grow-1 overflow-y-auto overflow-x-hidden">
+                    <div class="row g-3 h-100">
+                        <!-- Cột 1: Thông tin chung -->
+                        <div class="col-md-3 d-flex flex-column">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="text-center title-common">
+                                    Thông tin chung
+                                </div>
+                                <div class="">
+                                    <div class="d-flex gap-2 mb-2 border-bottom p-2">
+                                        <span class="font-size-14 w-50 d-flex justify-content-end align-items-center">Tên đối tượng:</span>
+                                        <input type="text" class="form-control px-2" @bind="DoiTuong.TenDoiTuong" placeholder="Nhập tên..." />
+                                    </div>
+                                    <div class="d-flex gap-2 mb-2 border-bottom p-2">
+                                        <span class="font-size-14 w-50 d-flex justify-content-end align-items-center">Nhãn:</span>
+                                        <input type="text" class="form-control px-2" @bind="DoiTuong.Nhan" placeholder="Nhập nhãn..." />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cột 2: Mô tả -->
+                        <div class="col-md-5 d-flex flex-column">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="text-center title-common">
+                                    Mô tả
+                                </div>
+                                <div class="p-2 d-flex flex-column editor-parent h-100 overflow-hidden">
+                                    <BlazoredTextEditor @ref="quillEditor" Theme="snow" Placeholder="Nhập mô tả chi tiết..." DebugLevel="warn">
+                                        <ToolbarContent>
+                                            <span class="ql-formats">
+                                                <button class="ql-undo">
+                                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                                </button>
+                                                <button class="ql-redo">
+                                                    <i class="bi bi-arrow-clockwise"></i>
+                                                </button>
+                                            </span>
+
+                                            <span class="ql-formats">
+                                                <button class="ql-bold"></button>
+                                                <button class="ql-italic"></button>
+                                                <button class="ql-strike"></button>
+                                                <button class="ql-underline"></button>
+                                            </span>
+
+                                            <span class="ql-formats">
+                                                <select class="ql-color"></select>
+                                                <select class="ql-background"></select>
+                                            </span>
+                                            
+                                            <span class="ql-formats">
+                                                <button class="ql-align" value=""></button>
+                                                <button class="ql-align" value="center"></button>
+                                                <button class="ql-align" value="right"></button>
+                                            </span>
+                                            
+                                            <span class="ql-formats">
+                                                <button class="ql-link"></button>
+                                                <button class="ql-clean">
+                                                    <i class="bi bi-eraser"></i>
+                                                </button>
+                                                <button class="ql-fullscreen">
+                                                    <i class="bi bi-arrows-fullscreen"></i>
+                                                </button>
+                                            </span>
+                                        </ToolbarContent>
+                                    </BlazoredTextEditor>
+                                </div>
+                            </div>
+                        </div>
+
+
+
+                        <!-- Cột 3: Ảnh đại diện -->
+                        <div class="col-md-4 d-flex flex-column">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="text-center title-common">
+                                    Ảnh đại diện của đối tượng
+                                </div>
+                                <div class="d-flex flex-column align-items-center">
+                                    @if (!string.IsNullOrEmpty(DoiTuong.LinkAnhDaiDienMinio))
+                                    {
+                                        <img src="@DoiTuong.LinkAnhDaiDienMinio" class="img-fluid" 
+                                             style="object-fit: contain; height: 24rem" />
+                                    }
+                                    else
+                                    {
+                                        <div class="text-muted mb-3 d-flex flex-column align-items-center justify-content-center" 
+                                             style="height: 24rem">
+                                            <i class="bi bi-image" style="font-size: 4rem"></i>
+                                            <span>Chưa có ảnh</span>
+                                        </div>
+                                    }
+                                    
+                                    <label class="btn btn-primary btn-sm d-flex align-items-center gap-2 custom-btn-upload"
+                                            style="width: fit-content; cursor: pointer; background-color: #1677FF; margin-top: auto; margin-bottom: 2rem;">
+                                        <i class="bi bi-folder"></i> Thay ảnh đại diện
+                                        <InputFile OnChange="HandleFileSelected" hidden accept="image/*" />
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="d-flex justify-content-center gap-3 mt-3 w-100" style="pointer-events: auto;">
+
+                <button type="button" class="btn bg-white d-flex align-items-center px-4 rounded-3"
+                        disabled="@saving" @onclick="HandleValidSubmit"
+                        style="height: 3.5rem; cursor: pointer; line-height: 0;">
+                    <div class="circle-bg me-1" style="background-color: #E8F2FF">
+                        <svg fill="#1677FF" width="2rem" height="2rem" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <g id="Floppy_Disk" data-name="Floppy Disk">
+                                <path d="M20.015,7.015l-4.15-3.39a2.54,2.54,0,0,0-1.58-.56H4.565a1.5,1.5,0,0,0-1.5,1.5v14.87a1.5,1.5,0,0,0,1.5,1.5h14.87a1.5,1.5,0,0,0,1.5-1.5V8.955A2.507,2.507,0,0,0,20.015,7.015ZM6.565,4.065h5.75v1.37a.5.5,0,0,1-.5.5H7.065a.5.5,0,0,1-.5-.5Zm0,15.87v-5.93a1.5,1.5,0,0,1,1.5-1.5h7.87a1.5,1.5,0,0,1,1.5,1.5v5.93Zm13.37-.5a.5.5,0,0,1-.5.5h-1v-5.93a2.507,2.507,0,0,0-2.5-2.5H8.065a2.5,2.5,0,0,0-2.5,2.5v5.93h-1a.5.5,0,0,1-.5-.5V4.565a.5.5,0,0,1,.5-.5h1v1.37a1.5,1.5,0,0,0,1.5,1.5h4.75a1.5,1.5,0,0,0,1.5-1.5V4.065h.97a1.514,1.514,0,0,1,.95.34l4.14,3.38a1.483,1.483,0,0,1,.56,1.17Z"/>
+                            </g>
+                        </svg>
+
+                    </div>
+
+                    <span class="text-dark">LƯU</span><span role="alert">@saveError</span>
+                </button>
+
+                <button type="button" class="btn bg-white d-flex align-items-center px-4 rounded-3"
+                        @onclick="Close"
+                        style="height: 3.5rem; cursor: pointer; line-height: 0;">
+                    <div class="circle-bg me-1">
+                        <i class="bi bi-x-circle text-danger" style="font-size: 1.75rem;"></i> 
+                    </div>
+
+                    <span class="text-dark">HỦY</span>
+                </button>
+
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+    [Parameter] public EventCallback<DoiTuongDto> OnSavedObject { get; set; }
+    private bool saving;
+    private string saveError = "";
+    [Parameter] public EventCallback OnSave { get; set; } // Callback khi lưu thành công để refresh list
+
+    public bool ShowDialog { get; set; }
+    public DoiTuongDto DoiTuong { get; set; } = new DoiTuongDto();
+    public string Title { get; set; } = "THÊM MỚI ĐỐI TƯỢNG";
+
+    BlazoredTextEditor quillEditor;
+    bool _needsToLoadContent = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ShowDialog && _needsToLoadContent && quillEditor != null)
+        {
+            _needsToLoadContent = false;
+            // Chờ một chút để thư viện JS khởi tạo xong editor
+            await Task.Delay(500); 
+            await quillEditor.LoadHTMLContent(DoiTuong.MoTa ?? "");
+        }
+    }
+
+    private IBrowserFile? selectedFile;
+
+    public void Show(DoiTuongDto? doiTuong = null)
+    {
+        saveError = "";
+        selectedFile = null; // Reset file
+        if (doiTuong != null)
+        {
+            // Edit Mode: Clone object to avoid direct mutation
+            DoiTuong = new DoiTuongDto
+            {
+                IdDoiTuong = doiTuong.IdDoiTuong,
+                TenDoiTuong = doiTuong.TenDoiTuong,
+                Nhan = doiTuong.Nhan,
+                MoTa = doiTuong.MoTa,
+                MauNhan = doiTuong.MauNhan,
+                LinkAnhDaiDienMinio = doiTuong.LinkAnhDaiDienMinio
+            };
+            Title = "CHỈNH SỬA ĐỐI TƯỢNG";
+        }
+        else
+        {
+            // Add Mode
+            DoiTuong = new DoiTuongDto();
+            Title = "THÊM MỚI ĐỐI TƯỢNG";
+        }
+        
+        ShowDialog = true;
+        _needsToLoadContent = true;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if (saving) return;
+        ShowDialog = false;
+        StateHasChanged();
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (saving) return;
+        saving = true;
+        saveError = "";
+        try {
+        DoiTuongDto saved;
+        // Get content from editor
+        if (quillEditor != null)
+        {
+            DoiTuong.MoTa = await quillEditor.GetHTML();
+        }
+
+        if (DoiTuong.IdDoiTuong > 0)
+        {
+            // Update
+            var updateDto = new UpdateDoiTuongDto
+            {
+                TenDoiTuong = DoiTuong.TenDoiTuong,
+                Nhan = DoiTuong.Nhan,
+                MoTa = DoiTuong.MoTa,
+                // Link is optional now if we have file, but we pass it anyway (service handles priority)
+                LinkAnhDaiDienMinio = DoiTuong.LinkAnhDaiDienMinio, 
+                MauNhan = DoiTuong.MauNhan
+            };
+            saved = await DoiTuongService.UpdateAsync(DoiTuong.IdDoiTuong, updateDto, selectedFile);
+        }
+        else
+        {
+            // Create
+            var createDto = new CreateDoiTuongDto
+            {
+                TenDoiTuong = DoiTuong.TenDoiTuong,
+                Nhan = DoiTuong.Nhan,
+                MoTa = DoiTuong.MoTa,
+                LinkAnhDaiDienMinio = DoiTuong.LinkAnhDaiDienMinio,
+                MauNhan = DoiTuong.MauNhan
+            };
+            saved = await DoiTuongService.CreateAsync(createDto, selectedFile);
+        }
+
+        if (saved == null || saved.IdDoiTuong <= 0) throw new InvalidOperationException("Không lưu được đối tượng.");
+        DoiTuong = saved;
+        await OnSavedObject.InvokeAsync(saved);
+        ShowDialog = false;
+        await OnSave.InvokeAsync();
+        } catch (Exception) { saveError = "Không lưu được. Kiểm tra API/MySQL/MinIO rồi thử lại."; }
+        finally { saving = false; }
+    }
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file != null)
+        {
+            selectedFile = file; // Store for upload
+            // Limit size to 10MB to allow high quality images
+            long maxFileSize = 1024 * 1024 * 10;
+            
+            try 
+            {
+                // We still generate Base64 ONLY for UI Preview
+                var buffer = new byte[file.Size];
+                await file.OpenReadStream(maxFileSize).ReadAsync(buffer);
+                var imageData = $"data:{file.ContentType};base64,{Convert.ToBase64String(buffer)}";
+                
+                DoiTuong.LinkAnhDaiDienMinio = imageData; // Show preview
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error processing file: {ex.Message}");
+            }
+        }
+    }
+}

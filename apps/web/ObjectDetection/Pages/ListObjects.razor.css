@@ -1,0 +1,236 @@
+p {
+    margin: 0 !important;
+}
+
+
+.masonry-layout {
+    /* Quan trọng: display block để column-count hoạt động (Bootstrap mặc định là flex) */
+    display: block !important;
+    column-count: 2;
+    /* Chia 2 cột */
+    column-gap: 1.5rem;
+    /* Khoảng cách giữa 2 cột */
+    width: 100%;
+}
+
+.masonry-item {
+    /* Quan trọng: break-inside avoid để Card không bị cắt đôi khi hết cột */
+    break-inside: avoid;
+    margin-bottom: 1rem;
+    /* Khoảng cách đáy giữa các item */
+    /* Mẹo: inline-block giúp render tốt hơn trên một số trình duyệt cũ */
+    display: inline-block;
+    width: 100%;
+}
+
+
+/* Pagination Custom Styles */
+.pagination-custom .page-item .page-link {
+    color: #495057;
+    border: none;
+    background: transparent;
+    border-radius: 6px !important;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 500;
+    transition: all 0.2s;
+    outline: none !important;
+    /* Remove legacy outline */
+}
+
+/* Remove Focus Ring for all states */
+.pagination-custom .page-item .page-link:focus,
+.pagination-custom .page-item .page-link:active {
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+/* Active State: Blue bg, White Text (Clean Look) */
+.pagination-custom .page-item.active .page-link {
+    background-color: white;
+    /* Solid Blue */
+    color: #0d6efd;
+    box-shadow: none;
+}
+
+/* Hover State */
+.pagination-custom .page-item:not(.active):not(.disabled) .page-link:hover {
+    background-color: #C5D6E5;
+    /* color: #333; */
+}
+
+.pagination-custom .page-item.disabled .page-link {
+    color: #adb5bd;
+    background: transparent;
+}
+
+.ds-page-container {
+    min-height: 100%;
+    padding: 3rem;
+}
+
+.ds-content-wrapper {
+    background-color: #D1E3F3;
+}
+
+.ds-title {
+    color: #2b88d8;
+}
+
+/*button*/
+.btn-add-custom {
+    background-color: white;
+    color: #2b88d8;
+    border: none;
+    box-sizing: border-box;
+    width: 8rem;
+    height: 2.3rem;
+    /*    transition: all 0.2s ease-in-out;*/
+}
+
+/* Mặc định ẩn icon hình tròn */
+.btn-add-custom .icon-hover {
+    display: none;
+}
+
+/* 1. Đổi màu viền và màu chữ đậm hơn */
+.btn-add-custom:hover,
+.btn-add-custom:active {
+    border: 1px solid #1677FF;
+    font-weight: bold !important;
+    color: #1677FF !important;
+}
+
+/* 2. Ẩn icon mặc định (dấu cộng) */
+.btn-add-custom:hover .icon-default,
+.btn-add-custom:active .icon-default {
+    display: none;
+}
+
+/* 3. Hiện icon hover (hình tròn) */
+.btn-add-custom:hover .icon-hover,
+.btn-add-custom:active .icon-hover {
+    display: inline-block;
+}
+
+
+.card-custom-border {
+    border-left: 5px solid #dee2e6 !important;
+}
+
+.col-id {
+    min-width: 20px;
+}
+
+.img-avatar {
+    width: 80px;
+    height: 60px;
+}
+
+.desc-truncate {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    /* Standard property */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.col-label {
+    min-width: 60px;
+    font-size: 0.9rem;
+}
+
+
+/* Custom Item Styles */
+.ds-item-card {
+    border-radius: 5px !important;
+    border: none;
+    box-shadow: 0 .125rem .25rem rgba(0, 0, 0, .075) !important;
+    transition: background-color 0.2s ease-in-out;
+}
+
+/* Hover Effect: Blue Background */
+.ds-item-card:hover {
+    background-color: #AFD3F1 !important;
+    cursor: pointer;
+}
+
+/* Hover Effect: Edit Icon (SVG or Icon) turns Orange */
+.ds-item-card:hover .btn-edit {
+    color: #FF6600 !important;
+    /* Orange */
+    fill: #FF6600 !important;
+}
+
+/* Hover Effect: Close Icon turns Red */
+.ds-item-card:hover .btn-delete {
+    color: #FF0000 !important;
+    /* Red */
+}
+
+.ds-item-body {
+    padding: 5px !important;
+}
+
+.ds-item-row {
+    display: flex;
+    align-items: center;
+}
+
+.masonry-container {
+    column-count: 1;
+    /* Mobile: 1 cột */
+    column-gap: 1.5rem;
+    display: block;
+    /* Quan trọng: Ghi đè display:flex của row nếu lỡ dùng */
+}
+
+@media (min-width: 768px) {
+    .masonry-container {
+        column-count: 2;
+        /* PC: 2 cột */
+    }
+}
+
+.masonry-item {
+    break-inside: avoid;
+    /* Không cho phép cắt đôi thẻ Card */
+    margin-bottom: 1rem;
+    /* Khoảng cách dưới */
+    page-break-inside: avoid;
+    /* Hỗ trợ trình duyệt cũ */
+    display: inline-block;
+    /* Fix lỗi render trên 1 số browser */
+    width: 100%;
+}
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.btn-color {
+    color: #91CAFF !important;
+}
+
+
+.text-truncate-custom {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: normal;
+    max-width: 100%;
+    line-height: 1.4;
+}
+
+/* Remove default margins from p tags inside the description to prevent layout shifts */
+.text-truncate-custom p {
+    margin: 0;
+    display: inline;
+}
+.ds-content-wrapper { min-height: 0; }

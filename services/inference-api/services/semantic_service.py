@@ -1,0 +1,181 @@
+"""Private asynchronous-friendly Qwen semantic labeling service."""
+
+from __future__ import annotations
+
+import atexit
+import json
+import os
+import threading
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+
+from .contracts import SCHEMA_VERSION, decode_frame
+from .runtime import tracking_root
+from .inference_config import profile_for_request
+from .qwen_backend import QwenBackend
+
+app = FastAPI(title="VLM Qwen semantic service", version="1.0")
+_backend = QwenBackend()
+_lock = threading.RLock()
+
+
+def _ensure_session(profile):
+    """Prepare the selected backend behind one service-owned seam."""
+    _backend.prepare(profile)
+    return _backend
+
+
+def _task_payload() -> dict[str, Any]:
+    import yaml
+
+    root = tracking_root()
+    path = root / "configs" / "tasks" / os.environ.get("VLM_PROFILE", "traffic_realtime.yaml")
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return dict(raw.get("semantic") or {})
+
+
+def _prompt(task: dict[str, Any], base_class: str) -> str:
+    from integration.compact_labels import _label_prompt
+
+    return _label_prompt(task, base_class)
+
+
+def _choices(task: dict[str, Any]) -> dict[str, list[str]]:
+    bases = list(task.get("allowed_labels") or []) + ["unknown"]
+    subtypes = [label for labels in (task.get("fine_label_taxonomy") or {}).values() for label in labels]
+    colors = [
+        "black", "white", "gray", "silver", "red", "blue", "green", "yellow",
+        "orange", "brown", "beige", "maroon", "purple", "pink", "gold", "unknown",
+    ]
+    return {
+        "bases": list(dict.fromkeys(bases)),
+        "subtypes": list(dict.fromkeys(subtypes + ["unknown"])),
+        "colors": list(dict.fromkeys(colors)),
+    }
+
+
+def _unknown_result(job: dict[str, Any], model_id: str, reason: str) -> dict[str, Any]:
+    """Return a safe no-label result when Qwen output is not parseable.
+
+    A malformed model answer must not turn an otherwise healthy realtime stream
+    into a failed request or get interpreted as a real object label. The track
+    is cached as unknown for this evidence revision, so the gateway can continue
+    processing later tracks without retrying the same malformed answer forever.
+    """
+    return {
+        "track_id": int(job["track_id"]),
+        "frame_id": int(job["frame_index"]),
+        "label_revision": int(job.get("label_revision", 1)),
+        "accepted": False,
+        "class_label": "unknown",
+        "fine_label": "unknown",
+        "fine_accepted": False,
+        "attributes": {},
+        "confidence": 0.0,
+        "fine_confidence": 0.0,
+        "evidence_frames": job.get("evidence_frames") or [int(job["frame_index"])],
+        "status": "unknown",
+        "parse_error": reason[:256],
+        "model_id": model_id,
+    }
+
+
+def _parse_result(raw: dict[str, Any], job: dict[str, Any], task: dict[str, Any], model_id: str) -> dict[str, Any]:
+    from integration.compact_labels import expand_answers
+
+    expanded = expand_answers({"batches": [raw]}, [job])["batches"][0]
+    payload = json.loads(expanded["answer"])
+    row = dict((payload.get("track_predictions") or [{}])[0])
+    base = str(row.get("class_label", "unknown"))
+    fine = str(row.get("fine_label", "unknown"))
+    confidence = float(row.get("confidence", 0.0))
+    fine_confidence = float(row.get("fine_confidence", 0.0))
+    unknown_threshold = float(task.get("unknown_threshold", 0.75))
+    fine_threshold = float(task.get("fine_unknown_threshold", 0.72))
+    accepted = base.casefold() != "unknown" and confidence >= unknown_threshold
+    fine_accepted = accepted and fine.casefold() not in {"", "unknown", "object"} and fine_confidence >= fine_threshold
+    return {
+        "track_id": int(job["track_id"]),
+        "frame_id": int(job["frame_index"]),
+        "label_revision": int(job.get("label_revision", 1)),
+        "accepted": accepted,
+        "class_label": base if accepted else "unknown",
+        "fine_label": fine if fine_accepted else "unknown",
+        "fine_accepted": fine_accepted,
+        "attributes": dict(row.get("attributes") or {}),
+        "confidence": confidence,
+        "fine_confidence": fine_confidence,
+        "evidence_frames": job.get("evidence_frames") or [int(job["frame_index"])],
+        "status": "accepted" if accepted else "unknown",
+        "model_id": model_id,
+    }
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    return {"status": "healthy", "service": "qwen", "schema_version": SCHEMA_VERSION}
+
+
+@app.get("/ready")
+def ready() -> dict[str, Any]:
+    # Health probes must never evict the selected model or wait behind generation.
+    return {"status": "ready", "service": "qwen", "schema_version": SCHEMA_VERSION,
+            "model_loaded": _backend.model_loaded}
+
+@app.post("/v1/label")
+def label(payload: dict[str, Any]) -> dict[str, Any]:
+    received = time.time()
+    temporary: Path | None = None
+    try:
+        task = dict(payload.get("semantic_task") or _task_payload())
+        profile = profile_for_request(payload)
+        model_id = profile.model_id
+        image = decode_frame(str(payload["image"]))
+        output_dir = Path(os.environ.get("SPLIT_RUNTIME_DIR", "/app/data/split-runtime")) / "qwen" / "requests"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        temporary = output_dir / f"{uuid.uuid4().hex}.jpg"
+        import cv2
+
+        if not cv2.imwrite(str(temporary), image):
+            raise ValueError("Could not write Qwen evidence image")
+        job = {
+            "batch_id": f"track_{payload['track_id']}_{payload['frame_id']}",
+            "track_id": int(payload["track_id"]),
+            "frame_index": int(payload["frame_id"]),
+            "label_revision": int(payload.get("label_revision", 1)),
+            "evidence_frame_indices": payload.get("evidence_frames") or [int(payload["frame_id"])],
+            "evidence_frames": payload.get("evidence_frames") or [int(payload["frame_id"])],
+            "image_paths": [str(temporary)],
+            "image_labels": [f"Tracked object {payload.get('track_id')} evidence."],
+            "detector_class_name": str(payload.get("base_class", "object")),
+            "label_choices": _choices(task),
+            "semantic_task": task,
+            "prompt": _prompt(task, str(payload.get("base_class", "object"))),
+        }
+        with _lock:
+            acquired = time.time()
+            session = _ensure_session(profile)
+            loaded = time.time()
+            raw = session.run(job)
+            inferred = time.time()
+            try:
+                result = _parse_result(raw, job, task, model_id)
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+                # A malformed compact answer is a model-quality miss, not a
+                # transport failure. Preserve the track and continue the
+                # realtime stream with an explicit unknown label.
+                result = _unknown_result(job, model_id, str(exc))
+        result["timing"] = {"service_received": received, "lock_acquired": acquired, "model_loaded": loaded, "inference_done": inferred, "queue_ms": (acquired-received)*1000, "load_ms": (loaded-acquired)*1000, "inference_ms": (inferred-loaded)*1000}
+        return {"schema_version": SCHEMA_VERSION, "quantization": profile.quantization, **result}
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+atexit.register(_backend.close)

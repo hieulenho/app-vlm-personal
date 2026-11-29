@@ -1,0 +1,30 @@
+# Lightweight compatibility gateway for split inference services.
+ARG BASE_IMAGE=hieulenho/vlm-split-base:v2026.11.15
+FROM ${BASE_IMAGE}
+
+COPY app/api/routes.py /app/app/api/routes.py
+COPY app/models/vlm_tracker.py /app/app/models/vlm_tracker.py
+
+# model-init uses the gateway image to prepare external model volumes.
+COPY model_init.py /app/model_init.py
+COPY services/inference_config.py /app/services/inference_config.py
+# Keep the gateway hotfix independent from the previously published base image.
+COPY services/gateway.py /app/services/gateway.py
+COPY services/split_client.py /app/services/split_client.py
+
+# Fail the build if the one-shot Compose initializer cannot be imported or run.
+# This checks packaging only; it deliberately does not download model weights.
+RUN python -c "import ast; from pathlib import Path; ast.parse(Path('/app/model_init.py').read_text()); import huggingface_hub, ultralytics; from services.inference_config import configured_model_ids; assert len(configured_model_ids()) == 2" \
+    && MODELS_ROOT=/tmp/model-init-check \
+       YOLO_MODELS_DIR=/tmp/model-init-check/yolo \
+       VLM_MODEL_CACHE=/tmp/model-init-check/hub \
+       FOOTBALL_TRACKING_ROOT=/tmp/model-init-check/tracking \
+       REQUIRED_YOLO_MODELS='' SKIP_VLM_DOWNLOAD=1 \
+       python /app/model_init.py
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+  CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)" || exit 1
+
+ENTRYPOINT ["python", "-m", "uvicorn"]
+CMD ["app.main:app", "--host", "0.0.0.0", "--port", "8000"]

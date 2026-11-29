@@ -1,0 +1,38 @@
+# Thin inference image: reuse the already published CUDA/Tracking runtime.
+# This avoids downloading and unpacking the multi-GB CUDA/PyTorch stack again.
+ARG BASE_IMAGE=hieulenho/vlm-tracking:cuda128-full
+FROM ${BASE_IMAGE}
+
+USER root
+WORKDIR /app
+
+# The base image already contains CUDA, PyTorch, Ultralytics, Transformers,
+# Qwen utilities, Tracking, ffmpeg, and the original runtime.
+COPY app/ /app/app/
+COPY integration/ /app/integration/
+COPY services/ /app/services/
+COPY model_init.py /app/model_init.py
+COPY requirements.txt /app/requirements-app.txt
+
+ENV PYTHONPATH=/app:/opt/tracking/src \
+    FOOTBALL_TRACKING_ROOT=/opt/tracking \
+    TRACKING_ROOT=/opt/tracking \
+    MODELS_ROOT=/models \
+    YOLO_MODELS_DIR=/models/yolo \
+    VLM_MODEL_CACHE=/models/hub \
+    HF_HUB_CACHE=/models/hub \
+    VLM_MODEL_ID=Qwen/Qwen3-VL-2B-Instruct \
+    VLM_QUANTIZATION=none \
+    VLM_TORCH_DTYPE=float16 \
+    PYTHONUNBUFFERED=1
+
+RUN mkdir -p /app/data/vlm_sessions /app/data/detections /app/.runtime /models/yolo /models/hub \
+    && chown -R 10001:10001 /app /models 2>/dev/null || true
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s \
+    CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)" || exit 1
+
+USER 10001
+ENTRYPOINT ["python", "-m", "uvicorn"]
+CMD ["app.main:app", "--host", "0.0.0.0", "--port", "8000"]
