@@ -1,24 +1,12 @@
 # Shared CUDA and tracking runtime for the personal split services.
-FROM python:3.12-slim-bookworm
+ARG BASE_IMAGE=hieulenho/vlm-tracking:cuda128-full
+FROM ${BASE_IMAGE}
 
-ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cu128
-ARG TORCH_VERSION=2.11.0
-ARG TORCHVISION_VERSION=0.26.0
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ffmpeg libgl1 libglib2.0-0 libgomp1 libv4l-0 v4l-utils \
-    && rm -rf /var/lib/apt/lists/*
-
+USER root
 WORKDIR /app
-COPY packages/tracking/ /opt/tracking/
 COPY services/inference-api/requirements.txt /app/requirements-app.txt
-RUN python -m pip install --no-cache-dir \
-      "torch==${TORCH_VERSION}" "torchvision==${TORCHVISION_VERSION}" --index-url "${TORCH_INDEX_URL}" \
-    && python -m pip install --no-cache-dir \
-      -c /opt/tracking/requirements/constraints-py312.txt \
-      -e "/opt/tracking[semantic]" -r /app/requirements-app.txt \
-      imageio-ffmpeg==0.6.0 lm-format-enforcer==0.11.3
-
+COPY packages/tracking/ /opt/tracking/
+RUN python -m pip install --no-cache-dir -r /app/requirements-app.txt
 COPY services/inference-api/app/ /app/app/
 COPY services/inference-api/integration/ /app/integration/
 COPY services/inference-api/services/ /app/services/
