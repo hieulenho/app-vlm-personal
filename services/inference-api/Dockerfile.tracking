@@ -1,5 +1,5 @@
 # Independent TrackTrack state service image.
-ARG BASE_IMAGE=hieulenho/vlm-split-base:v2026.11.15
+ARG BASE_IMAGE=hieulenho/app-vlm-split-base:latest
 FROM ${BASE_IMAGE}
 
 EXPOSE 8002

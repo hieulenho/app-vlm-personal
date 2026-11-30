@@ -4,6 +4,7 @@
 .local-run
 models
 data
+!apps/web/ObjectDetection.Api/Data/
 outputs
 **/bin
 **/obj

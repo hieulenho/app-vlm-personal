@@ -1,16 +1,16 @@
 # Lightweight compatibility gateway for split inference services.
-ARG BASE_IMAGE=hieulenho/vlm-split-base:v2026.11.15
+ARG BASE_IMAGE=hieulenho/app-vlm-split-base:latest
 FROM ${BASE_IMAGE}
 
-COPY app/api/routes.py /app/app/api/routes.py
-COPY app/models/vlm_tracker.py /app/app/models/vlm_tracker.py
+COPY services/inference-api/app/api/routes.py /app/app/api/routes.py
+COPY services/inference-api/app/models/vlm_tracker.py /app/app/models/vlm_tracker.py
 
 # model-init uses the gateway image to prepare external model volumes.
-COPY model_init.py /app/model_init.py
-COPY services/inference_config.py /app/services/inference_config.py
+COPY services/inference-api/model_init.py /app/model_init.py
+COPY services/inference-api/services/inference_config.py /app/services/inference_config.py
 # Keep the gateway hotfix independent from the previously published base image.
-COPY services/gateway.py /app/services/gateway.py
-COPY services/split_client.py /app/services/split_client.py
+COPY services/inference-api/services/gateway.py /app/services/gateway.py
+COPY services/inference-api/services/split_client.py /app/services/split_client.py
 
 # Fail the build if the one-shot Compose initializer cannot be imported or run.
 # This checks packaging only; it deliberately does not download model weights.

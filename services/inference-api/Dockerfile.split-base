@@ -1,15 +1,28 @@
-# Shared CUDA/tracking runtime for the independent split services.
-ARG BASE_IMAGE=hieulenho/vlm-tracking:cuda128-full
-FROM ${BASE_IMAGE}
+# Shared CUDA and tracking runtime for the personal split services.
+FROM python:3.12-slim-bookworm
 
-USER root
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cu128
+ARG TORCH_VERSION=2.11.0
+ARG TORCHVISION_VERSION=0.26.0
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ffmpeg libgl1 libglib2.0-0 libgomp1 libv4l-0 v4l-utils \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
-COPY app/ /app/app/
-COPY integration/ /app/integration/
-COPY services/ /app/services/
 COPY packages/tracking/ /opt/tracking/
-COPY requirements.txt /app/requirements-app.txt
-RUN python -m pip install --no-cache-dir -r /app/requirements-app.txt
+COPY services/inference-api/requirements.txt /app/requirements-app.txt
+RUN python -m pip install --no-cache-dir \
+      "torch==${TORCH_VERSION}" "torchvision==${TORCHVISION_VERSION}" --index-url "${TORCH_INDEX_URL}" \
+    && python -m pip install --no-cache-dir \
+      -c /opt/tracking/requirements/constraints-py312.txt \
+      -e "/opt/tracking[semantic]" -r /app/requirements-app.txt \
+      imageio-ffmpeg==0.6.0 lm-format-enforcer==0.11.3
+
+COPY services/inference-api/app/ /app/app/
+COPY services/inference-api/integration/ /app/integration/
+COPY services/inference-api/services/ /app/services/
+COPY services/inference-api/model_init.py /app/model_init.py
 
 ENV PYTHONPATH=/app:/opt/tracking/src \
     FOOTBALL_TRACKING_ROOT=/opt/tracking \
@@ -18,9 +31,13 @@ ENV PYTHONPATH=/app:/opt/tracking/src \
     YOLO_MODELS_DIR=/models/yolo \
     VLM_MODEL_CACHE=/models/hub \
     HF_HUB_CACHE=/models/hub \
+    NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=all \
+    YOLO_CONFIG_DIR=/app/.runtime \
+    IMAGEIO_FFMPEG_EXE=/usr/bin/ffmpeg \
     PYTHONUNBUFFERED=1
 
-RUN mkdir -p /app/data/split-runtime /models/yolo /models/hub \
-    && chown -R 10001:10001 /app /models 2>/dev/null || true
+RUN mkdir -p /app/data/split-runtime /app/.runtime /models/yolo /models/hub \
+    && chown -R 10001:10001 /app /models
 
 USER 10001

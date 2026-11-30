@@ -1,11 +1,11 @@
 # Independent Qwen semantic-labeling image.
-ARG BASE_IMAGE=hieulenho/vlm-split-base:v2026.11.15
+ARG BASE_IMAGE=hieulenho/app-vlm-split-base:latest
 FROM ${BASE_IMAGE}
 
-COPY services/inference_config.py /app/services/inference_config.py
-COPY services/qwen_backend.py /app/services/qwen_backend.py
-COPY services/semantic_service.py /app/services/semantic_service.py
-COPY integration/compact_labels.py /app/integration/compact_labels.py
+COPY services/inference-api/services/inference_config.py /app/services/inference_config.py
+COPY services/inference-api/services/qwen_backend.py /app/services/qwen_backend.py
+COPY services/inference-api/services/semantic_service.py /app/services/semantic_service.py
+COPY services/inference-api/integration/compact_labels.py /app/integration/compact_labels.py
 
 EXPOSE 8003
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s \

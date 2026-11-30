@@ -13,6 +13,7 @@ __pycache__/
 outputs/
 **/outputs/
 data/
+!/apps/web/ObjectDetection.Api/Data/
 **/data/vlm_sessions/
 *.log
 *.tmp
