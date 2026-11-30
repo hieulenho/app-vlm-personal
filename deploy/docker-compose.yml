@@ -16,15 +16,26 @@ services:
       vlm-qwen: {condition: service_healthy}
   vlm-yolo:
     image: ${VLM_YOLO_IMAGE:-hieulenho/app-vlm-yolo:latest}
-    environment: {VLM_PROFILE: ${VLM_PROFILE:-traffic_demo_realtime.yaml}, VLM_DEVICE: ${VLM_YOLO_DEVICE:-cuda:0}}
+    environment:
+      VLM_PROFILE: "${VLM_PROFILE:-traffic_demo_realtime.yaml}"
+      VLM_DEVICE: "${VLM_YOLO_DEVICE:-cuda:0}"
     gpus: all
-    volumes: [${YOLO_MODELS_DIR:-./models/yolo}:/models/yolo:ro]
+    volumes:
+      - "${YOLO_MODELS_DIR:-./models/yolo}:/models/yolo:ro"
   vlm-tracking:
     image: ${VLM_TRACKING_IMAGE:-hieulenho/app-vlm-tracking:latest}
-    environment: {VLM_PROFILE: ${VLM_PROFILE:-traffic_demo_realtime.yaml}, VLM_DEVICE: ${VLM_TRACKING_DEVICE:-cpu}}
-    volumes: [${YOLO_MODELS_DIR:-./models/yolo}:/models/yolo:ro]
+    environment:
+      VLM_PROFILE: "${VLM_PROFILE:-traffic_demo_realtime.yaml}"
+      VLM_DEVICE: "${VLM_TRACKING_DEVICE:-cpu}"
+    volumes:
+      - "${YOLO_MODELS_DIR:-./models/yolo}:/models/yolo:ro"
   vlm-qwen:
     image: ${VLM_QWEN_IMAGE:-hieulenho/app-vlm-qwen:latest}
-    environment: {VLM_PROFILE: ${VLM_PROFILE:-traffic_demo_realtime.yaml}, VLM_DEVICE: ${VLM_QWEN_DEVICE:-cuda:0}, VLM_MODEL_CACHE: /models/hub, HF_HUB_CACHE: /models/hub}
+    environment:
+      VLM_PROFILE: "${VLM_PROFILE:-traffic_demo_realtime.yaml}"
+      VLM_DEVICE: "${VLM_QWEN_DEVICE:-cuda:0}"
+      VLM_MODEL_CACHE: /models/hub
+      HF_HUB_CACHE: /models/hub
     gpus: all
-    volumes: [${VLM_MODEL_CACHE:-./models/hub}:/models/hub:ro]
+    volumes:
+      - "${VLM_MODEL_CACHE:-./models/hub}:/models/hub:ro"
