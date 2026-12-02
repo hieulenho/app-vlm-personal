@@ -14,6 +14,7 @@ import numpy as np
 import yaml
 
 from .contracts import SCHEMA_VERSION, encode_frame, semantic_update_is_newer
+from football_tracking.evidence import EvidenceHistory, EvidencePolicy
 from .compat_adapter import adapt_frame_result, adapt_track_row
 from .display import crop_thumbnail, display_fields
 from .split_client import SplitServiceError, get_json, post_json
@@ -125,6 +126,8 @@ class SplitVlmRealtimeEngine:
         self.retry_after = 0.0
         self.generation = 0
         self._task = self._load_semantic_task()
+        self.evidence_policy = EvidencePolicy.from_task(self._task, environ=os.environ)
+        self.evidence_history = EvidenceHistory(self.evidence_policy)
 
     def _load_semantic_task(self) -> dict[str, Any]:
         candidates = [
@@ -152,6 +155,7 @@ class SplitVlmRealtimeEngine:
             self.pending.clear()
             self.semantic_attempts.clear()
             self.first_seen.clear()
+            self.evidence_history.reset()
             try:
                 post_json(
                     f"{self.tracker_url}/v1/reset",
@@ -194,6 +198,19 @@ class SplitVlmRealtimeEngine:
             self.pending.add(canonical_id)
             self.last_worker_status = "processing"
         bbox = [int(round(value)) for value in track["bbox_xyxy"]]
+        evidence = self.evidence_history.offer(
+            image=frame,
+            session_id=self.session_id,
+            canonical_track_id=canonical_id,
+            raw_track_id=int(track.get("raw_track_id", track.get("metadata", {}).get("raw_track_id", track_id))),
+            frame_id=frame_id,
+            bbox=bbox,
+            confidence=float(track.get("confidence") or 0.0),
+        )
+        if evidence.evidence_status != "selected":
+            with self.lock:
+                self.pending.discard(canonical_id)
+            return
         payload = {
             "session_id": self.session_id,
             "generation_id": self.generation_id,
@@ -201,10 +218,11 @@ class SplitVlmRealtimeEngine:
             "track_id": track_id,
             "canonical_track_id": canonical_id,
             "label_revision": revision,
-            "evidence_refs": [f"{self.session_id}:{track_id}:{frame_id}"],
+            "evidence_refs": [evidence.evidence_id],
+            "evidence_metadata": [evidence.to_dict()],
             "base_class": str(track.get("class_name", "object")),
             "image": encode_frame(self._crop(frame, bbox)),
-            "evidence_frames": [frame_id],
+            "evidence_frames": [evidence.frame_id],
             "semantic_task": self._task,
             "variant": self.model_variant,
         }
@@ -240,6 +258,7 @@ class SplitVlmRealtimeEngine:
                 result.setdefault("timing", {}).update(submitted=submitted, callback=time.time())
                 previous = self.semantic_cache.get(canonical_id)
                 if semantic_update_is_newer(result, previous):
+                    result.setdefault("evidence_refs", list(result.get("evidence_refs") or []))
                     self.semantic_cache[canonical_id] = result
                 self.worker_model_id = result.get("model_id")
                 self.worker_quantization = result.get("quantization")
@@ -346,7 +365,7 @@ class SplitVlmRealtimeEngine:
                 self._submit_semantic(image, track, frame_id)
         # Apply late Qwen results to historical rows as well as currently visible rows.
         for track_id, history_row in self.track_history.items():
-            semantic = self.semantic_cache.get(track_id)
+            semantic = self.semantic_cache.get(str(track.get("canonical_track_id") or (track.get("metadata") or {}).get("canonical_track_id") or f"{self.session_id}:t{track_id}"))
             if not semantic:
                 continue
             history_row["semantic_timing"] = semantic.get("timing")
