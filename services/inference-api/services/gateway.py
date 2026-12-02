@@ -13,7 +13,8 @@ from typing import Any
 import numpy as np
 import yaml
 
-from .contracts import SCHEMA_VERSION, encode_frame
+from .contracts import SCHEMA_VERSION, encode_frame, semantic_update_is_newer
+from .compat_adapter import adapt_frame_result, adapt_track_row
 from .display import crop_thumbnail, display_fields
 from .split_client import SplitServiceError, get_json, post_json
 
@@ -103,15 +104,16 @@ class SplitVlmRealtimeEngine:
         self.prefer_gpu = prefer_gpu
         self.profile_name = profile_name or os.environ.get("VLM_PROFILE", "traffic_realtime.yaml")
         self.session_id = f"gateway_{model_variant}_{os.getpid()}_{id(self)}"
+        self.generation_id = 0
         self.detector_url = os.environ.get("SPLIT_DETECTOR_URL", "http://vlm-yolo:8001").rstrip("/")
         self.tracker_url = os.environ.get("SPLIT_TRACKER_URL", "http://vlm-tracking:8002").rstrip("/")
         self.semantic_url = os.environ.get("SPLIT_SEMANTIC_URL", "http://vlm-qwen:8003").rstrip("/")
         self.semantic_enabled = self.model_variant != "vlm_yolo26_only"
         self.frame_index = 0
         self.track_history: dict[int, dict[str, Any]] = {}
-        self.semantic_cache: dict[int, dict[str, Any]] = {}
-        self.pending: set[int] = set()
-        self.semantic_attempts: dict[int, int] = {}
+        self.semantic_cache: dict[str, dict[str, Any]] = {}
+        self.pending: set[str] = set()
+        self.semantic_attempts: dict[str, int] = {}
         self.first_seen: dict[int, int] = {}
         self.lock = threading.RLock()
         self.frame_lock = threading.Lock()
@@ -140,6 +142,8 @@ class SplitVlmRealtimeEngine:
     def reset(self) -> None:
         with self.lock:
             self.generation += 1
+            self.generation_id += 1
+            self.session_id = f"gateway_{self.model_variant}_{os.getpid()}_{id(self)}_{self.generation_id}"
             self.executor.shutdown(wait=False, cancel_futures=True)
             self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="qwen-client")
             self.frame_index = 0
@@ -174,23 +178,30 @@ class SplitVlmRealtimeEngine:
 
     def _submit_semantic(self, frame: np.ndarray, track: dict[str, Any], frame_id: int) -> None:
         track_id = int(track["track_id"])
+        canonical_id = str(track.get("canonical_track_id") or track.get("metadata", {}).get("canonical_track_id") or f"{self.session_id}:t{track_id}")
         with self.lock:
-            cached = self.semantic_cache.get(track_id)
-            if len(self.pending) >= 2 or time.monotonic() < self.retry_after or track_id in self.pending:
+            cached = self.semantic_cache.get(canonical_id)
+            if len(self.pending) >= 2 or time.monotonic() < self.retry_after or canonical_id in self.pending:
                 return
-            if cached and cached.get("accepted"):
+            if cached and cached.get("status") == "verified":
                 return
             if cached and frame_id - int(cached.get("frame_id", 0)) < 30:
                 return
             generation = self.generation
             submitted = time.time()
-            self.pending.add(track_id)
+            revision = self.semantic_attempts.get(canonical_id, 0) + 1
+            self.semantic_attempts[canonical_id] = revision
+            self.pending.add(canonical_id)
             self.last_worker_status = "processing"
         bbox = [int(round(value)) for value in track["bbox_xyxy"]]
         payload = {
             "session_id": self.session_id,
+            "generation_id": self.generation_id,
             "frame_id": frame_id,
             "track_id": track_id,
+            "canonical_track_id": canonical_id,
+            "label_revision": revision,
+            "evidence_refs": [f"{self.session_id}:{track_id}:{frame_id}"],
             "base_class": str(track.get("class_name", "object")),
             "image": encode_frame(self._crop(frame, bbox)),
             "evidence_frames": [frame_id],
@@ -203,7 +214,7 @@ class SplitVlmRealtimeEngine:
             payload,
             float(os.environ.get("SPLIT_SEMANTIC_TIMEOUT", "180")),
         )
-        future.add_done_callback(lambda completed: self._semantic_done(track_id, frame_id, completed, generation, submitted))
+        future.add_done_callback(lambda completed: self._semantic_done(canonical_id, frame_id, completed, generation, submitted))
 
     @staticmethod
     def _crop(frame: np.ndarray, bbox: list[int]) -> np.ndarray:
@@ -218,18 +229,18 @@ class SplitVlmRealtimeEngine:
         crop = frame[y1:y2, x1:x2]
         return crop if crop.size else frame
 
-    def _semantic_done(self, track_id: int, frame_id: int, future: Future[Any], generation: int, submitted: float = 0) -> None:
+    def _semantic_done(self, canonical_id: str, frame_id: int, future: Future[Any], generation: int, submitted: float = 0) -> None:
         if generation != self.generation:
             return
         try:
             result = future.result()
             with self.lock:
-                if generation != self.generation:
+                if generation != self.generation or result.get("session_id", self.session_id) != self.session_id:
                     return
                 result.setdefault("timing", {}).update(submitted=submitted, callback=time.time())
-                previous = self.semantic_cache.get(track_id)
-                if previous is None or int(result.get("frame_id", frame_id)) >= int(previous.get("frame_id", 0)):
-                    self.semantic_cache[track_id] = result
+                previous = self.semantic_cache.get(canonical_id)
+                if semantic_update_is_newer(result, previous):
+                    self.semantic_cache[canonical_id] = result
                 self.worker_model_id = result.get("model_id")
                 self.worker_quantization = result.get("quantization")
                 self.last_worker_status = "ready"
@@ -244,7 +255,7 @@ class SplitVlmRealtimeEngine:
         finally:
             with self.lock:
                 if generation == self.generation:
-                    self.pending.discard(track_id)
+                    self.pending.discard(canonical_id)
 
     def process_frame(self, image: np.ndarray) -> dict[str, Any]:
         if image is None or image.size == 0:
@@ -280,12 +291,15 @@ class SplitVlmRealtimeEngine:
         rows: list[dict[str, Any]] = []
         for track in tracks:
             track_id = int(track["track_id"])
+            metadata = track.get("metadata") or {}
+            canonical_id = str(track.get("canonical_track_id") or metadata.get("canonical_track_id") or f"{self.session_id}:t{track_id}")
             self.first_seen.setdefault(track_id, int(track.get("first_seen_frame", frame_id)))
-            semantic = self.semantic_cache.get(track_id)
+            semantic = self.semantic_cache.get(canonical_id)
             age = frame_id - self.first_seen[track_id] + 1
-            raw_track_id = int(track.get("raw_track_id", track.get("metadata", {}).get("raw_track_id", track_id)))
-            pending = track_id in self.pending
-            status = "accepted" if semantic and semantic.get("accepted") else "unknown" if semantic else "pending" if pending else "waiting" if self.semantic_enabled else "base"
+            raw_track_id = int(track.get("raw_track_id", metadata.get("raw_track_id", track_id)))
+            pending = canonical_id in self.pending
+            semantic_state = str(semantic.get("status", "unknown")) if semantic else "pending" if pending else "candidate" if self.semantic_enabled else "unknown"
+            status = "accepted" if semantic_state == "verified" else "unknown" if semantic_state in {"unknown", "rejected", "stale"} else "pending" if semantic_state == "pending" else "waiting" if semantic_state == "candidate" else "base"
             label, title, badge = display_fields(track_id, str(track.get("class_name", "object")), semantic, status)
             bbox = [int(round(value)) for value in track["bbox_xyxy"]]
             confidence = float(semantic.get("confidence", track.get("confidence") or 0.0)) if semantic and semantic.get("accepted") else float(track.get("confidence") or 0.0)
@@ -293,8 +307,14 @@ class SplitVlmRealtimeEngine:
             item: dict[str, Any] = {
                 "track_id": track_id,
                 "raw_track_id": raw_track_id,
-                "identity_status": track.get("identity_status", "continued"),
-                "identity_confidence": track.get("identity_confidence", 1.0),
+                "canonical_track_id": canonical_id,
+                "persistent_object_id": track.get("persistent_object_id", metadata.get("persistent_object_id")),
+                "identity_status": track.get("identity_status", metadata.get("identity_status", "continued")),
+                "identity_confidence": track.get("identity_confidence", metadata.get("identity_confidence", 1.0)),
+                "identity_gap_frames": int(track.get("identity_gap_frames", metadata.get("identity_gap_frames", 0))),
+                "session_id": self.session_id,
+                "generation_id": self.generation_id,
+                "semantic_state": semantic_state,
                 "bbox": bbox,
                 "confidence": round(confidence, 4),
                 "class_id": int(track.get("class_id", 0)),
@@ -310,6 +330,10 @@ class SplitVlmRealtimeEngine:
                 item["parse_error"] = semantic.get("parse_error")
                 item["fine_label"] = semantic.get("fine_label")
                 item["attributes"] = semantic.get("attributes") or {}
+                item["semantic_provenance"] = semantic.get("provenance")
+                item["evidence_refs"] = semantic.get("evidence_refs") or (semantic.get("provenance") or {}).get("evidence_refs", [])
+                item["label_revision"] = int(semantic.get("label_revision", 1))
+                item["uncertainty"] = float(semantic.get("uncertainty", 1.0))
             previous = self.track_history.get(track_id)
             if previous and previous.get("image_data") and not item["image_data"]:
                 item["image_data"] = previous["image_data"]
@@ -351,7 +375,10 @@ class SplitVlmRealtimeEngine:
             self.track_history.values(),
             key=lambda row: (row.get("first_seen_frame", 0), row.get("track_id", 0)),
         )
-        return {
+        return adapt_frame_result({
+            "schema_version": SCHEMA_VERSION,
+            "session_id": self.session_id,
+            "generation_id": self.generation_id,
             "frame_id": frame_id,
             "detections": rows,
             "all_tracks": all_tracks,
@@ -363,7 +390,7 @@ class SplitVlmRealtimeEngine:
                 "total_ms": round((perf_counter() - started) * 1000, 2),
                 "qwen_pending": len(self.pending),
             },
-        }
+        }, semantic_enabled=self.semantic_enabled)
 
     def close(self) -> None:
         self.executor.shutdown(wait=False, cancel_futures=True)

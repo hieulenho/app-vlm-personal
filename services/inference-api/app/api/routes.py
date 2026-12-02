@@ -103,11 +103,16 @@ async def detect_objects(
             return {
                 "success": True,
                 "mode": "vlm",
+                "schema_version": vlm_result.get("schema_version", "vlm.split.v1"),
+                "session_id": vlm_result.get("session_id"),
+                "generation_id": vlm_result.get("generation_id", 0),
                 "frame_id": vlm_result.get("frame_id", 0),
                 "count": len(detections),
                 "detections": detections,
                 "all_tracks": vlm_result.get("all_tracks", detections),
                 "worker": vlm_result.get("worker", {}),
+                "timing": vlm_result.get("timing", {}),
+                "identity_diagnostics": vlm_result.get("identity_diagnostics", {}),
             }
 
         # Standard YOLOv8 path

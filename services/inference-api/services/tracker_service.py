@@ -17,7 +17,8 @@ _lock = threading.RLock()
 
 
 class TrackerSession:
-    def __init__(self) -> None:
+    def __init__(self, session_id: str = "default") -> None:
+        self.session_id = str(session_id)
         _, self.config, _ = build_tracking_config()
         from football_tracking.tracking.class_stabilizer import TrackClassStabilizer
         from football_tracking.tracking.identity_resolver import IdentityResolver
@@ -37,6 +38,7 @@ class TrackerSession:
             else None
         )
         self.identity_resolver = IdentityResolver(
+            session_id=self.session_id,
             reattach_window_frames=60,
             max_center_distance=0.20,
             min_match_score=0.78,
@@ -123,6 +125,15 @@ class TrackerSession:
             row.pop("bbox_ltwh", None)
             row["first_seen_frame"] = self.first_seen[int(track.track_id)]
             row["last_seen_frame"] = self.last_seen[int(track.track_id)]
+            metadata = row.get("metadata") or {}
+            row["raw_track_id"] = int(metadata.get("raw_track_id", track.track_id))
+            row["canonical_track_id"] = str(metadata.get("canonical_track_id", f"{self.session_id}:t{track.track_id}"))
+            row["persistent_object_id"] = metadata.get("persistent_object_id")
+            row["identity_status"] = metadata.get("identity_status", "continued")
+            row["identity_confidence"] = float(metadata.get("identity_confidence", 1.0))
+            row["identity_gap_frames"] = int(metadata.get("identity_gap_frames", 0))
+            row["session_id"] = self.session_id
+            row["generation_id"] = self.identity_resolver.generation_id
             rows.append(row)
         return {
             "schema_version": SCHEMA_VERSION,
@@ -133,6 +144,7 @@ class TrackerSession:
             "tracks": rows,
             "active_track_ids": [int(row["track_id"]) for row in rows],
             "identity_diagnostics": self.identity_resolver.diagnostics(),
+            "generation_id": self.identity_resolver.generation_id,
         }
 
 

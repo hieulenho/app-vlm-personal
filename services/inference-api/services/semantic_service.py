@@ -58,6 +58,18 @@ def _choices(task: dict[str, Any]) -> dict[str, list[str]]:
     }
 
 
+def _provenance(job: dict[str, Any], model_id: str, *, timestamp: str | None = None) -> dict[str, Any]:
+    return {
+        "provider": "qwen",
+        "model_id": model_id,
+        "model_version": os.environ.get("VLM_MODEL_VERSION", model_id),
+        "taxonomy_version": str(job.get("taxonomy_version", "traffic.v1")),
+        "prompt_version": str(job.get("prompt_version", "compact.v1")),
+        "evidence_refs": list(job.get("evidence_refs") or [f"{job.get('session_id', 'default')}:{job['track_id']}:{job['frame_index']}"]),
+        "timestamp": timestamp or time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+    }
+
+
 def _unknown_result(job: dict[str, Any], model_id: str, reason: str) -> dict[str, Any]:
     """Return a safe no-label result when Qwen output is not parseable.
 
@@ -79,8 +91,13 @@ def _unknown_result(job: dict[str, Any], model_id: str, reason: str) -> dict[str
         "fine_confidence": 0.0,
         "evidence_frames": job.get("evidence_frames") or [int(job["frame_index"])],
         "status": "unknown",
+        "semantic_status": "unknown",
+        "uncertainty": 1.0,
         "parse_error": reason[:256],
         "model_id": model_id,
+        "session_id": str(job.get("session_id", "default")),
+        "canonical_track_id": str(job.get("canonical_track_id", f"{job.get('session_id', 'default')}:t{job['track_id']}")),
+        "provenance": _provenance(job, model_id),
     }
 
 
@@ -110,8 +127,13 @@ def _parse_result(raw: dict[str, Any], job: dict[str, Any], task: dict[str, Any]
         "confidence": confidence,
         "fine_confidence": fine_confidence,
         "evidence_frames": job.get("evidence_frames") or [int(job["frame_index"])],
-        "status": "accepted" if accepted else "unknown",
+        "status": "verified" if accepted and (job.get("evidence_refs") or job.get("evidence_frames")) else "candidate" if confidence >= unknown_threshold - 0.25 else "unknown",
+        "semantic_status": "verified" if accepted and (job.get("evidence_refs") or job.get("evidence_frames")) else "candidate" if confidence >= unknown_threshold - 0.25 else "unknown",
+        "uncertainty": round(max(0.0, 1.0 - confidence), 4),
         "model_id": model_id,
+        "session_id": str(job.get("session_id", "default")),
+        "canonical_track_id": str(job.get("canonical_track_id", f"{job.get('session_id', 'default')}:t{job['track_id']}")),
+        "provenance": _provenance(job, model_id),
     }
 
 
@@ -149,6 +171,11 @@ def label(payload: dict[str, Any]) -> dict[str, Any]:
             "label_revision": int(payload.get("label_revision", 1)),
             "evidence_frame_indices": payload.get("evidence_frames") or [int(payload["frame_id"])],
             "evidence_frames": payload.get("evidence_frames") or [int(payload["frame_id"])],
+            "evidence_refs": payload.get("evidence_refs") or [f"{payload.get('session_id', 'default')}:{payload['track_id']}:{payload['frame_id']}"],
+            "session_id": str(payload.get("session_id", "default")),
+            "canonical_track_id": str(payload.get("canonical_track_id", f"{payload.get('session_id', 'default')}:t{payload['track_id']}")),
+            "taxonomy_version": str(payload.get("taxonomy_version", "traffic.v1")),
+            "prompt_version": str(payload.get("prompt_version", "compact.v1")),
             "image_paths": [str(temporary)],
             "image_labels": [f"Tracked object {payload.get('track_id')} evidence."],
             "detector_class_name": str(payload.get("base_class", "object")),

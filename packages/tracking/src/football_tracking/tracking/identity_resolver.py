@@ -25,12 +25,18 @@ class IdentityResolver:
     def __init__(
         self,
         *,
+        session_id: str = "default",
         reattach_window_frames: int = 60,
         max_center_distance: float = 0.20,
         min_match_score: float = 0.78,
         ambiguity_margin: float = 0.10,
         max_size_ratio: float = 2.0,
     ) -> None:
+        if not str(session_id).strip():
+            raise ValueError("session_id must not be empty")
+        self.session_id = str(session_id)
+        self.generation_id = 0
+        self._persistent_bindings: dict[int, str] = {}
         if reattach_window_frames < 1:
             raise ValueError("reattach_window_frames must be >= 1")
         if not 0.0 < max_center_distance <= 1.0:
@@ -50,18 +56,32 @@ class IdentityResolver:
         self._active: dict[int, _IdentityState] = {}
         self._lost: dict[int, _IdentityState] = {}
         self._next_id = 1
+        self._next_canonical_seq = 1
+        self._canonical_seq_by_id: dict[int, int] = {}
         self._diagnostics = {"continued": 0, "new": 0, "reattached": 0, "ambiguous": 0, "rejected": 0}
 
     def reset(self) -> None:
+        self.generation_id += 1
+        self._persistent_bindings.clear()
         self._raw_to_canonical.clear()
         self._active.clear()
         self._lost.clear()
         self._next_id = 1
+        self._next_canonical_seq = 1
+        self._canonical_seq_by_id.clear()
         for key in self._diagnostics:
             self._diagnostics[key] = 0
 
+    def bind_persistent_object_id(self, canonical_id: int, persistent_object_id: str) -> None:
+        persistent_object_id = str(persistent_object_id).strip()
+        if not persistent_object_id:
+            raise ValueError("persistent_object_id must not be empty")
+        self._persistent_bindings[int(canonical_id)] = persistent_object_id
+
     def diagnostics(self) -> dict[str, Any]:
         return {
+            "session_id": self.session_id,
+            "generation_id": self.generation_id,
             **self._diagnostics,
             "active": len(self._active),
             "lost": len(self._lost),
@@ -164,6 +184,8 @@ class IdentityResolver:
                     while canonical_id in used_canonical or canonical_id in self._active or canonical_id in self._lost:
                         canonical_id += 1
                     self._next_id = canonical_id + 1
+                    self._canonical_seq_by_id[canonical_id] = self._next_canonical_seq
+                    self._next_canonical_seq += 1
                     status = "new"
                     self._diagnostics["new"] += 1
             else:
@@ -172,10 +194,14 @@ class IdentityResolver:
             metadata = {
                 **track.metadata,
                 "raw_track_id": raw_id,
-                "canonical_track_id": canonical_id,
+                "canonical_track_id": f"{self.session_id}:t{self._canonical_seq_by_id[canonical_id]}",
+                "canonical_track_seq": self._canonical_seq_by_id[canonical_id],
                 "identity_status": status,
                 "identity_confidence": round(float(confidence), 4),
                 "identity_gap_frames": gap,
+                "session_id": self.session_id,
+                "generation_id": self.generation_id,
+                "persistent_object_id": self._persistent_bindings.get(canonical_id),
             }
             canonical_track = replace(track, track_id=canonical_id, metadata=metadata)
             state = _IdentityState(canonical_id, raw_id, frame_index, self._box(canonical_track), int(track.class_id), str(track.class_name))
