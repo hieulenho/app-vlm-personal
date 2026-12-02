@@ -40,6 +40,9 @@ traffic-tracking = "football_tracking.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"football_tracking.memory" = ["migrations/**/*.sql"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
