@@ -53,6 +53,22 @@ class IdentityResolverTests(unittest.TestCase):
         person = resolver.update([track(5, 20, 110, 110, 210, 210, 0, "person")], 5, image_width=1000, image_height=1000)
         self.assertNotEqual(person[0].track_id, 7)
 
+    def test_raw_id_change_preserves_session_scoped_canonical_id(self):
+        resolver = IdentityResolver(session_id="session-a", reattach_window_frames=10, min_match_score=0.55)
+        first = resolver.update([track(1, 7, 100, 100, 200, 200)], 1, image_width=1000, image_height=1000)[0]
+        resolver.update([], 2, image_width=1000, image_height=1000)
+        returned = resolver.update([track(3, 12, 105, 105, 205, 205)], 3, image_width=1000, image_height=1000)[0]
+        self.assertEqual(first.metadata["canonical_track_id"], returned.metadata["canonical_track_id"])
+        self.assertEqual(returned.metadata["canonical_track_id"], "session-a:t7")
+        self.assertIsNone(returned.metadata["persistent_object_id"])
+
+    def test_sessions_have_distinct_canonical_namespaces(self):
+        left = IdentityResolver(session_id="session-a")
+        right = IdentityResolver(session_id="session-b")
+        left_track = left.update([track(1, 1, 10, 10, 20, 20)], 1)[0]
+        right_track = right.update([track(1, 1, 10, 10, 20, 20)], 1)[0]
+        self.assertNotEqual(left_track.metadata["canonical_track_id"], right_track.metadata["canonical_track_id"])
+
     def test_reset_prevents_cross_scene_reattachment(self):
         resolver = IdentityResolver(reattach_window_frames=10, min_match_score=0.55)
         resolver.update([track(1, 7, 100, 100, 200, 200)], 1, image_width=1000, image_height=1000)
