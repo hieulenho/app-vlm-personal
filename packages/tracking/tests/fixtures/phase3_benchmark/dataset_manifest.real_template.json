@@ -1,0 +1,14 @@
+{
+  "schema_version": "dataset_manifest.v1",
+  "dataset_id": "traffic-v1-real",
+  "dataset_version": "1.0.0",
+  "taxonomy_version": "traffic.vehicle.v1",
+  "license": "DATA_REQUIRED",
+  "provenance": {"source": "Provision a reviewed dataset outside this repository"},
+  "splits": {"train": ["real-train"], "val": ["real-val"], "test": ["real-test"]},
+  "sequences": [
+    {"sequence_id": "real-train", "split": "train", "video_id": "real-video-train", "camera_id": "real-camera-train", "session_id": "real-session-train", "source_reference": "data/datasets/traffic_v1/train.mp4", "frame_count": 1, "fps": 30, "image_width": 1920, "image_height": 1080, "annotation_path": "data/datasets/traffic_v1/train.json", "annotation_version": "benchmark_annotation.v1", "annotation_status": "not_annotated"},
+    {"sequence_id": "real-val", "split": "val", "video_id": "real-video-val", "camera_id": "real-camera-val", "session_id": "real-session-val", "source_reference": "data/datasets/traffic_v1/val.mp4", "frame_count": 1, "fps": 30, "image_width": 1920, "image_height": 1080, "annotation_path": "data/datasets/traffic_v1/val.json", "annotation_version": "benchmark_annotation.v1", "annotation_status": "not_annotated"},
+    {"sequence_id": "real-test", "split": "test", "video_id": "real-video-test", "camera_id": "real-camera-test", "session_id": "real-session-test", "source_reference": "data/datasets/traffic_v1/test.mp4", "frame_count": 1, "fps": 30, "image_width": 1920, "image_height": 1080, "annotation_path": "data/datasets/traffic_v1/test.json", "annotation_version": "benchmark_annotation.v1", "annotation_status": "not_annotated"}
+  ]
+}

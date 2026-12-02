@@ -43,10 +43,11 @@ def run_benchmark(config_path: str | Path, output_dir: str | Path, *, overwrite:
     raw = json.loads(config_file.read_text(encoding="utf-8")) if config_file.suffix == ".json" else _yaml(config_file)
     manifest_file = (config_file.parent / raw["manifest"]).resolve()
     manifest = DatasetManifest.load(manifest_file)
-    taxonomy_file = (config_file.parent / raw.get("taxonomy", "../../configs/ontology/vehicle_taxonomy.v1.yaml")).resolve()
+    taxonomy_value = raw.get("taxonomy")
+    taxonomy_file = (config_file.parent / taxonomy_value).resolve() if taxonomy_value else Path(__file__).resolve().parents[2] / "configs" / "ontology" / "vehicle_taxonomy.v1.yaml"
     taxonomy = VehicleTaxonomy.load(taxonomy_file)
     validation = validate_dataset_manifest(manifest, taxonomy)
-    readiness = check_dataset_readiness(manifest, manifest_file.parent, require_sources=raw.get("mode") == "dataset")
+    readiness = check_dataset_readiness(manifest, manifest_dir=manifest_file.parent, require_sources=raw.get("mode") == "dataset")
     output = Path(output_dir).resolve()
     json_path, md_path = output / "benchmark_report.json", output / "benchmark_report.md"
     if not overwrite and (json_path.exists() or md_path.exists()):

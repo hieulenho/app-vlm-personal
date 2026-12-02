@@ -1,0 +1,15 @@
+{
+  "schema_version": "dataset_manifest.v1",
+  "dataset_id": "phase3-fixture",
+  "dataset_version": "2026.12.02",
+  "taxonomy_version": "traffic.vehicle.v1",
+  "license": "internal-synthetic",
+  "provenance": {"source": "version-controlled fixture", "real_world": false},
+  "split_policy": ["sequence_id", "video_id", "camera_id", "session_id"],
+  "splits": {"train": ["seq-train"], "val": ["seq-val"], "test": ["seq-test"]},
+  "sequences": [
+    {"sequence_id": "seq-train", "split": "train", "video_id": "video-train", "camera_id": "camera-train", "session_id": "session-train", "source_reference": "media-not-committed/train.mp4", "frame_count": 2, "fps": 30, "image_width": 64, "image_height": 48, "annotation_path": "annotations/train.json", "annotation_version": "benchmark_annotation.v1", "annotation_status": "verified"},
+    {"sequence_id": "seq-val", "split": "val", "video_id": "video-val", "camera_id": "camera-val", "session_id": "session-val", "source_reference": "media-not-committed/val.mp4", "frame_count": 2, "fps": 30, "image_width": 64, "image_height": 48, "annotation_path": "annotations/val.json", "annotation_version": "benchmark_annotation.v1", "annotation_status": "verified"},
+    {"sequence_id": "seq-test", "split": "test", "video_id": "video-test", "camera_id": "camera-test", "session_id": "session-test", "source_reference": "media-not-committed/test.mp4", "frame_count": 2, "fps": 30, "image_width": 64, "image_height": 48, "annotation_path": "annotations/test.json", "annotation_version": "benchmark_annotation.v1", "annotation_status": "verified"}
+  ]
+}

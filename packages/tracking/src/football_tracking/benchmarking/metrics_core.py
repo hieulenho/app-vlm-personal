@@ -48,7 +48,14 @@ def evaluate_detections(gt_frames: list[dict[str, Any]], predictions: list[dict[
 
 
 def _facet_metrics(gt: list[dict[str, Any]], pred: list[dict[str, Any]], facet: str) -> dict[str, Any]:
-    pairs = [(str(row.get(facet)), str(row.get(f"predicted_{facet}", row.get(facet, "unknown"))), row.get("confidence")) for row in gt if row.get(facet) not in {None, "not_annotated", "not_visible"}]
+    pairs = []
+    for index, row in enumerate(gt):
+        actual = row.get(facet)
+        if actual in {None, "not_annotated", "not_visible"}:
+            continue
+        prediction = pred[index] if index < len(pred) else {}
+        predicted = prediction.get(f"predicted_{facet}", prediction.get(facet, "unknown"))
+        pairs.append((str(actual), str(predicted), prediction.get("confidence")))
     if not pairs:
         return {"status": "DATA_REQUIRED", "support": 0, "accuracy": None, "macro_f1": None, "unknown_false_accept_rate": None}
     labels = sorted({actual for actual, _, _ in pairs} | {predicted for _, predicted, _ in pairs})
