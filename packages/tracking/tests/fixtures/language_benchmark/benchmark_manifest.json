@@ -8,8 +8,8 @@
     {
       "sequence_name": "video_1",
       "split": "dev",
-      "source_video": "D:\\APP_VLM\\.personal-staging\\app-vlm-personal\\packages\\tracking\\tests\\fixtures\\language_benchmark\\source_stub.txt",
-      "mot_ground_truth_path": "D:\\APP_VLM\\.personal-staging\\app-vlm-personal\\packages\\tracking\\tests\\fixtures\\language_benchmark\\ground_truth.txt",
+      "source_video": "tests/fixtures/language_benchmark/source_stub.txt",
+      "mot_ground_truth_path": "tests/fixtures/language_benchmark/ground_truth.txt",
       "frame_count": 4,
       "fps": null,
       "queries": [
