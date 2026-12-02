@@ -17,10 +17,20 @@ from .contracts import SCHEMA_VERSION, decode_frame
 from .runtime import tracking_root
 from .inference_config import profile_for_request
 from .qwen_backend import QwenBackend
+from football_tracking.semantic import HybridVlmPolicy, SemanticProviderRequest
+from football_tracking.semantic.provider import LocateAnythingBoundaryProvider, MockSemanticProvider, ProviderRegistry
+from football_tracking.semantic.router import HybridSemanticRouter
 
 app = FastAPI(title="VLM Qwen semantic service", version="1.0")
 _backend = QwenBackend()
 _lock = threading.RLock()
+_policy = HybridVlmPolicy.from_task({}, environ=os.environ)
+_registry = ProviderRegistry()
+_locate_provider = LocateAnythingBoundaryProvider(_policy)
+_registry.register(_locate_provider)
+if _policy.allow_mock_provider:
+    _registry.register(MockSemanticProvider())
+_router = None
 
 
 def _ensure_session(profile):
@@ -139,18 +149,28 @@ def _parse_result(raw: dict[str, Any], job: dict[str, Any], task: dict[str, Any]
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    return {"status": "healthy", "service": "qwen", "schema_version": SCHEMA_VERSION}
+    return {"status": "healthy", "service": "qwen", "schema_version": SCHEMA_VERSION, "providers": list(_registry.providers)}
 
 
 @app.get("/ready")
 def ready() -> dict[str, Any]:
     # Health probes must never evict the selected model or wait behind generation.
     return {"status": "ready", "service": "qwen", "schema_version": SCHEMA_VERSION,
-            "model_loaded": _backend.model_loaded}
+            "model_loaded": _backend.model_loaded, "providers": _registry.health_snapshot(),
+            "primary_provider": _policy.primary_provider, "resource_controls": {"max_vram_mb": _policy.max_vram_mb, "allow_gpu_coresidency": _policy.allow_gpu_coresidency}}
+
+
+@app.get("/v1/providers")
+def providers() -> dict[str, Any]:
+    return {"schema_version": SCHEMA_VERSION, "providers": _registry.health_snapshot(), "policy": _policy.to_dict()}
 
 @app.post("/v1/label")
 def label(payload: dict[str, Any]) -> dict[str, Any]:
     received = time.time()
+    router = globals().get("_router")
+    if router is not None:
+        request = SemanticProviderRequest.from_wire_payload(payload)
+        return router.execute(request).to_service_wire_dict(SCHEMA_VERSION)
     temporary: Path | None = None
     try:
         task = dict(payload.get("semantic_task") or _task_payload())

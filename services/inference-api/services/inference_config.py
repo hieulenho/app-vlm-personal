@@ -20,6 +20,8 @@ class InferenceProfile:
     model_id: str
     quantization: str
     torch_dtype: str
+    provider: str = "qwen"
+    estimated_vram_mb: int = 4600
 
 
 DEFAULT_VARIANT = "vlm_qwen2b"
