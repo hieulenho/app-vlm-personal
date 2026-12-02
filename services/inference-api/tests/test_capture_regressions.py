@@ -97,7 +97,7 @@ class SemanticTests(unittest.TestCase):
                 return dict(answer='test')
         session=Session(); ns['_ensure_session']=lambda *a:session
         ns['HTTPException']=RuntimeError
-        definitions(ROOT/'services/semantic_service.py', ['label','_parse_result'], ns)
+        definitions(ROOT/'services/semantic_service.py', ['label','_parse_result','_provenance'], ns)
         compact=types.ModuleType('integration.compact_labels')
         compact.expand_answers=lambda *a:dict(batches=[dict(answer=json.dumps(dict(track_predictions=[dict(class_label='car',fine_label='sedan',confidence=.99,fine_confidence=.99)])))])
         cv=types.ModuleType('cv2'); cv.imwrite=lambda *a:True

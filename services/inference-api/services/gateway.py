@@ -103,13 +103,14 @@ class SplitVlmRealtimeEngine:
         self.prefer_gpu = prefer_gpu
         self.profile_name = profile_name or os.environ.get("VLM_PROFILE", "traffic_realtime.yaml")
         self.session_id = f"gateway_{model_variant}_{os.getpid()}_{id(self)}"
+        self.generation_id = 0
         self.detector_url = os.environ.get("SPLIT_DETECTOR_URL", "http://vlm-yolo:8001").rstrip("/")
         self.tracker_url = os.environ.get("SPLIT_TRACKER_URL", "http://vlm-tracking:8002").rstrip("/")
         self.semantic_url = os.environ.get("SPLIT_SEMANTIC_URL", "http://vlm-qwen:8003").rstrip("/")
         self.semantic_enabled = self.model_variant != "vlm_yolo26_only"
         self.frame_index = 0
         self.track_history: dict[int, dict[str, Any]] = {}
-        self.semantic_cache: dict[int, dict[str, Any]] = {}
+        self.semantic_cache: dict[str, dict[str, Any]] = {}
         self.pending: set[int] = set()
         self.semantic_attempts: dict[int, int] = {}
         self.first_seen: dict[int, int] = {}
@@ -140,6 +141,8 @@ class SplitVlmRealtimeEngine:
     def reset(self) -> None:
         with self.lock:
             self.generation += 1
+            self.generation_id += 1
+            self.session_id = f"gateway_{self.model_variant}_{os.getpid()}_{id(self)}_{self.generation_id}"
             self.executor.shutdown(wait=False, cancel_futures=True)
             self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="qwen-client")
             self.frame_index = 0
