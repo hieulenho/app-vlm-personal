@@ -15,7 +15,7 @@ class HybridSemanticRouter:
             provider=self.registry.get(name)
             if provider is None: blocked.append(f"{name}:unavailable"); continue
             health=provider.health()
-            if not health.ready: blocked.append(f"{name}:{health.reason_code.value}"); continue
+            if not health.ready and name != self.policy.primary_provider: blocked.append(f"{name}:{health.reason_code.value}"); continue
             if name == "mock" and not self.policy.allow_mock_provider: blocked.append("mock:disabled"); continue
             return RoutingDecision(name, ReasonCode.EXPLICIT_PROVIDER_SELECTED if requested else ReasonCode.PRIMARY_SELECTED, requested, name != candidates[0], tuple(candidates), tuple(blocked))
         return RoutingDecision("", ReasonCode.FALLBACK_TO_UNKNOWN, requested, False, tuple(candidates), tuple(blocked))

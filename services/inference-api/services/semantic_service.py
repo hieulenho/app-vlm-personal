@@ -17,6 +17,7 @@ from .contracts import SCHEMA_VERSION, decode_frame
 from .runtime import tracking_root
 from .inference_config import profile_for_request
 from .qwen_backend import QwenBackend
+from .qwen_provider import QwenProvider
 from football_tracking.semantic import HybridVlmPolicy, SemanticProviderRequest
 from football_tracking.semantic.provider import LocateAnythingBoundaryProvider, MockSemanticProvider, ProviderRegistry
 from football_tracking.semantic.router import HybridSemanticRouter
@@ -26,6 +27,8 @@ _backend = QwenBackend()
 _lock = threading.RLock()
 _policy = HybridVlmPolicy.from_task({}, environ=os.environ)
 _registry = ProviderRegistry()
+_qwen_provider = QwenProvider(_backend)
+_registry.register(_qwen_provider)
 _locate_provider = LocateAnythingBoundaryProvider(_policy)
 _registry.register(_locate_provider)
 if _policy.allow_mock_provider:
