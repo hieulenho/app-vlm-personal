@@ -15,6 +15,15 @@ def _build_parser() -> argparse.ArgumentParser:
     doctor = commands.add_parser("doctor", help="Check the local runtime environment.")
     doctor.add_argument("--config", type=Path)
     doctor.add_argument("--json", action="store_true")
+    validate = commands.add_parser("validate-dataset", help="Validate a versioned benchmark dataset manifest.")
+    validate.add_argument("--manifest", type=Path, required=True)
+    validate.add_argument("--taxonomy", type=Path)
+    validate.add_argument("--require-media", action="store_true")
+    validate.add_argument("--json", action="store_true")
+    benchmark = commands.add_parser("run-benchmark", help="Run a deterministic benchmark report.")
+    benchmark.add_argument("--config", type=Path, required=True)
+    benchmark.add_argument("--output-dir", type=Path, required=True)
+    benchmark.add_argument("--overwrite", action="store_true")
     for name, help_text in {
         "track-video": "Track a video using an explicit tracking config.",
         "cache-detections": "Create shared detections for tracker comparisons.",
@@ -40,6 +49,36 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
+        if args.command == "validate-dataset":
+            from football_tracking.data.benchmark_dataset import DatasetManifest, check_dataset_readiness, validate_dataset_manifest
+            from football_tracking.data.taxonomy import VehicleTaxonomy
+            taxonomy_path = args.taxonomy or Path(__file__).resolve().parents[2] / "configs" / "ontology" / "vehicle_taxonomy.v1.yaml"
+            taxonomy = VehicleTaxonomy.load(taxonomy_path)
+            manifest = DatasetManifest.load(args.manifest)
+            validation = validate_dataset_manifest(manifest, taxonomy, require_sources=args.require_media)
+            payload = {"status": "INVALID" if validation.has_errors else "READY", "validation": validation.to_dict()}
+            print(json.dumps(payload, indent=2, sort_keys=True))
+            return 1 if validation.has_errors else 0
+        if args.command == "run-benchmark":
+            from football_tracking.benchmarking.harness import run_benchmark
+            result = run_benchmark(args.config, args.output_dir, overwrite=args.overwrite)
+            print(json.dumps(result, indent=2, sort_keys=True))
+            return {"PASS": 0, "DATA_REQUIRED": 3, "FAIL": 1}.get(result["status"], 2)
+        if args.command == "validate-dataset":
+            from football_tracking.data.benchmark_dataset import DatasetManifest, validate_dataset_manifest
+            from football_tracking.data.taxonomy import VehicleTaxonomy
+            taxonomy_path = args.taxonomy or Path(__file__).resolve().parents[2] / "configs" / "ontology" / "vehicle_taxonomy.v1.yaml"
+            taxonomy = VehicleTaxonomy.load(taxonomy_path)
+            manifest = DatasetManifest.load(args.manifest)
+            report = validate_dataset_manifest(manifest, taxonomy, require_sources=args.require_media)
+            payload = {"status": "INVALID" if report.has_errors else "READY", "validation": report.to_dict()}
+            print(json.dumps(payload, indent=2, sort_keys=True))
+            return 1 if report.has_errors else 0
+        if args.command == "run-benchmark":
+            from football_tracking.benchmarking.harness import run_benchmark
+            result = run_benchmark(args.config, args.output_dir, overwrite=args.overwrite)
+            print(json.dumps(result, indent=2, sort_keys=True))
+            return {"PASS": 0, "DATA_REQUIRED": 3, "FAIL": 1}.get(result["status"], 2)
         if args.command == "doctor":
             from football_tracking.utils.environment import format_doctor_report, run_doctor
 
