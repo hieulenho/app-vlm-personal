@@ -56,6 +56,8 @@ class IdentityResolver:
         self._active: dict[int, _IdentityState] = {}
         self._lost: dict[int, _IdentityState] = {}
         self._next_id = 1
+        self._next_canonical_seq = 1
+        self._canonical_seq_by_id: dict[int, int] = {}
         self._diagnostics = {"continued": 0, "new": 0, "reattached": 0, "ambiguous": 0, "rejected": 0}
 
     def reset(self) -> None:
@@ -65,6 +67,8 @@ class IdentityResolver:
         self._active.clear()
         self._lost.clear()
         self._next_id = 1
+        self._next_canonical_seq = 1
+        self._canonical_seq_by_id.clear()
         for key in self._diagnostics:
             self._diagnostics[key] = 0
 
@@ -180,6 +184,8 @@ class IdentityResolver:
                     while canonical_id in used_canonical or canonical_id in self._active or canonical_id in self._lost:
                         canonical_id += 1
                     self._next_id = canonical_id + 1
+                    self._canonical_seq_by_id[canonical_id] = self._next_canonical_seq
+                    self._next_canonical_seq += 1
                     status = "new"
                     self._diagnostics["new"] += 1
             else:
@@ -188,7 +194,8 @@ class IdentityResolver:
             metadata = {
                 **track.metadata,
                 "raw_track_id": raw_id,
-                "canonical_track_id": f"{self.session_id}:t{canonical_id}",
+                "canonical_track_id": f"{self.session_id}:t{self._canonical_seq_by_id[canonical_id]}",
+                "canonical_track_seq": self._canonical_seq_by_id[canonical_id],
                 "identity_status": status,
                 "identity_confidence": round(float(confidence), 4),
                 "identity_gap_frames": gap,

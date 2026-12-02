@@ -59,7 +59,7 @@ class IdentityResolverTests(unittest.TestCase):
         resolver.update([], 2, image_width=1000, image_height=1000)
         returned = resolver.update([track(3, 12, 105, 105, 205, 205)], 3, image_width=1000, image_height=1000)[0]
         self.assertEqual(first.metadata["canonical_track_id"], returned.metadata["canonical_track_id"])
-        self.assertEqual(returned.metadata["canonical_track_id"], "session-a:t7")
+        self.assertEqual(returned.metadata["canonical_track_id"], "session-a:t1")
         self.assertIsNone(returned.metadata["persistent_object_id"])
 
     def test_sessions_have_distinct_canonical_namespaces(self):
