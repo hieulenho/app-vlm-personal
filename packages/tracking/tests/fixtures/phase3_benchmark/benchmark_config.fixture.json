@@ -1,0 +1,6 @@
+{
+  "mode": "fixture",
+  "manifest": "dataset_manifest.fixture.json",
+  "taxonomy": "../../../configs/ontology/vehicle_taxonomy.v1.yaml",
+  "predictions": "predictions.fixture.json"
+}

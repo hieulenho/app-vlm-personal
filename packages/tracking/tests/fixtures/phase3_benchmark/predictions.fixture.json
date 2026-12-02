@@ -1,0 +1,22 @@
+{
+  "ground_truth": [
+    {"frame_id": 1, "bbox_xyxy": [0, 0, 20, 20], "parent_class": "car"},
+    {"frame_id": 1, "bbox_xyxy": [25, 0, 45, 20], "parent_class": "bus"}
+  ],
+  "detections": [
+    {"frame_id": 1, "bbox_xyxy": [0, 0, 20, 20], "parent_class": "car", "confidence": 0.95},
+    {"frame_id": 1, "bbox_xyxy": [25, 0, 45, 20], "parent_class": "bus", "confidence": 0.90},
+    {"frame_id": 1, "bbox_xyxy": [45, 0, 55, 10], "parent_class": "truck", "confidence": 0.20}
+  ],
+  "semantic_ground_truth": [
+    {"parent_class": "car", "subtype": "sedan", "primary_color": "red"},
+    {"parent_class": "bus", "subtype": "city bus", "primary_color": "blue"},
+    {"parent_class": "unknown", "subtype": "unknown", "primary_color": "unknown"}
+  ],
+  "semantics": [],
+  "calibration": [
+    {"confidence": 0.95, "correct": true},
+    {"confidence": 0.20, "correct": false}
+  ],
+  "runtime_metrics": null
+}

@@ -1,0 +1,5 @@
+{
+  "mode": "dataset",
+  "manifest": "dataset_manifest.real_template.json",
+  "taxonomy": "../../../configs/ontology/vehicle_taxonomy.v1.yaml"
+}
