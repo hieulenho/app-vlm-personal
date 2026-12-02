@@ -188,7 +188,7 @@ class IdentityResolver:
             metadata = {
                 **track.metadata,
                 "raw_track_id": raw_id,
-                "canonical_track_id": canonical_id,
+                "canonical_track_id": f"{self.session_id}:t{canonical_id}",
                 "identity_status": status,
                 "identity_confidence": round(float(confidence), 4),
                 "identity_gap_frames": gap,
