@@ -1,0 +1,69 @@
+\n===== environment =====
+COMMAND: bash -lc python --version; node --version; dotnet --version; /e/Docker/Docker/resources/bin/docker.exe --version; /e/Docker/cli-plugins/docker-compose.exe version
+Python 3.12.10
+v24.16.0
+The command could not be loaded, possibly because:
+  * You intended to execute a .NET application:
+      The application '--version' does not exist or is not a managed .dll or .exe.
+  * You intended to execute a .NET SDK command:
+      No .NET SDKs were found.
+
+Download a .NET SDK:
+https://aka.ms/dotnet/download
+
+Learn about SDK resolution:
+https://aka.ms/dotnet/sdk-not-found
+Docker version 29.4.3, build 055a478
+Docker Compose version v5.1.3
+EXIT_CODE: 0
+\n===== python compile =====
+COMMAND: python -m compileall -q packages/tracking/src services/inference-api
+EXIT_CODE: 0
+\n===== tracking pytest =====
+COMMAND: python -m pytest -q packages/tracking/tests
+C:\Users\DELL\AppData\Local\Programs\Python\Python312\python.exe: No module named pytest
+EXIT_CODE: 1
+\n===== inference unittest =====
+COMMAND: python -m unittest discover -s services/inference-api/tests -p test_*.py
+...........E....
+======================================================================
+ERROR: test_identity_resolver (unittest.loader._FailedTest.test_identity_resolver)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_identity_resolver
+Traceback (most recent call last):
+  File "C:\Users\DELL\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 396, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\DELL\AppData\Local\Programs\Python\Python312\Lib\unittest\loader.py", line 339, in _get_module_from_name
+    __import__(name)
+  File "D:\APP_VLM\.personal-staging\app-vlm-personal\services\inference-api\tests\test_identity_resolver.py", line 8, in <module>
+    from football_tracking.data.schemas import BoundingBoxXYXY
+ModuleNotFoundError: No module named 'football_tracking'
+
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.101s
+
+FAILED (errors=1)
+EXIT_CODE: 1
+\n===== browser contract =====
+COMMAND: node services/inference-api/tests/test_capture_browser.cjs
+PASS: inline JavaScript parses; atomic paint; visible errors; stopped-session suppression; bitmap cleanup
+EXIT_CODE: 0
+\n===== dotnet release build =====
+COMMAND: dotnet build apps/web/ObjectDetection.sln --configuration Release
+The command could not be loaded, possibly because:
+  * You intended to execute a .NET application:
+      The application 'build' does not exist or is not a managed .dll or .exe.
+  * You intended to execute a .NET SDK command:
+      No .NET SDKs were found.
+
+Download a .NET SDK:
+https://aka.ms/dotnet/download
+
+Learn about SDK resolution:
+https://aka.ms/dotnet/sdk-not-found
+EXIT_CODE: 155
+\n===== compose config =====
+COMMAND: /e/Docker/cli-plugins/docker-compose.exe -f deploy/docker-compose.yml config --quiet
+EXIT_CODE: 0

@@ -1,0 +1,25 @@
+Phase 1 baseline after fix
+Date: 2026-12-02
+Branch: phase-1/ci-green
+Base commit: 19665924537c6abb902ed9b40d424706174571a3
+
+Environment:
+- Python 3.12.10
+- Node.js v24.16.0
+- Host .NET SDK: unavailable; verified with mcr.microsoft.com/dotnet/sdk:9.0 container
+- Docker 29.4.3
+- Docker Compose v5.1.3
+
+Commands and results:
+- python -m compileall -q packages/tracking/src services/inference-api: PASS (exit 0)
+- cd packages/tracking && PYTHONPATH='src:../../services/inference-api' python -m pytest -q tests: PASS (exit 0), 644 passed in 20.98s
+- PYTHONPATH='packages/tracking/src:services/inference-api' python -m unittest discover -s services/inference-api/tests -p 'test_*.py': PASS (exit 0), 19 tests OK
+- node services/inference-api/tests/test_capture_browser.cjs: PASS (exit 0)
+- MSYS_NO_PATHCONV=1 docker run --rm -v D:/APP_VLM/.personal-staging/app-vlm-personal:/src -w /src/apps/web mcr.microsoft.com/dotnet/sdk:9.0 dotnet build ObjectDetection.sln --configuration Release: PASS (exit 0), 0 errors, 54 warnings
+- docker compose -f deploy/docker-compose.yml config --quiet: PASS (exit 0)
+- git diff --check: PASS (exit 0)
+
+Known warnings:
+- .NET restore reports NU1903 for Microsoft.AspNetCore.WebUtilities 8.0.4.
+- Existing nullable/async warnings remain; no errors.
+- Host .NET SDK absence is documented; CI installs .NET 9 and the container build is reproducible.

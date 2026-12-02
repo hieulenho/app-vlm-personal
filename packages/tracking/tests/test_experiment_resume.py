@@ -10,11 +10,47 @@ from football_tracking.tracking.sequence_runner import SequenceSource
 
 
 def test_experiment_resume_loads_compatible_sequence(tmp_path: Path) -> None:
+    fixture_config = Path(__file__).parent / "fixtures" / "configs" / "cached_tracking.yaml"
+    fixture_root = tmp_path / "mot_fixture"
+    (fixture_root / "seqmaps").mkdir(parents=True)
+    (fixture_root / "seqmaps" / "all.txt").write_text("name\nsequence_01\n", encoding="utf-8")
+    fixture_config = tmp_path / "cached_tracking.yaml"
+    fixture_config.write_text(
+        """
+experiment:
+  name: fixture_resume
+  seed: 42
+  split: all
+dataset:
+  mot_root: MOT_ROOT
+  seqmap: MOT_ROOT/seqmaps/all.txt
+detections:
+  cache_config: configs/legacy/football/detection_cache_yolo26m_all.yaml
+  cache_root: outputs/detections/cache/fixture
+  confidence_threshold: 0.10
+trackers:
+  - name: bytetrack
+    config: configs/trackers/bytetrack_fast.yaml
+evaluation:
+  metrics: [HOTA]
+output:
+  root: outputs/fixture
+  tracks_root: outputs/fixture/tracks
+  metrics_root: outputs/fixture/metrics
+  figures_root: outputs/fixture/figures
+  videos_root: outputs/fixture/videos
+runtime:
+  resume: true
+""".replace("MOT_ROOT", fixture_root.as_posix()),
+        encoding="utf-8",
+    )
     config = load_compare_trackers_config(
-        "tests/fixtures/configs/cached_tracking.yaml",
+        fixture_config,
         overrides={"resume": True},
     )
     assert config.resume is True
+    assert config.mot_root.is_dir()
+    assert config.seqmap is not None and config.seqmap.is_file()
     spec = config.trackers[0]
     config = replace(
         config,

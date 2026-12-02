@@ -1,0 +1,23 @@
+{
+  "variant_id": "full_system",
+  "variant_name": "full_system",
+  "benchmark_name": "language_tracking_subset",
+  "predictions": [
+    {
+      "sequence_name": "video_1",
+      "query_id": "q_green_goalkeeper",
+      "status": "resolved",
+      "semantic_target_path": "tests/fixtures/language_benchmark/artifacts/full_target.json",
+      "tracks_path": "tests/fixtures/language_benchmark/tracks.txt",
+      "reacquisition_result_path": "tests/fixtures/language_benchmark/artifacts/full_reacquisition.json",
+      "grounding_call_count": 0,
+      "runtime_seconds": null,
+      "metadata": {
+        "reacquisition_confirmed": true
+      }
+    }
+  ],
+  "metadata": {
+    "generated_by": "phase-1-ci-fixture"
+  }
+}
