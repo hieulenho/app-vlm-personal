@@ -12,6 +12,7 @@ from typing import Any
 from football_tracking.benchmarking.metrics_core import (
     evaluate_detections,
     evaluate_latency_resources,
+    evaluate_tracking_and_identity,
     evaluate_semantics,
     expected_calibration_error,
 )
@@ -60,6 +61,7 @@ def run_benchmark(config_path: str | Path, output_dir: str | Path, *, overwrite:
             predictions = json.loads(pred_path.read_text(encoding="utf-8"))
             metrics = {
                 "detection": evaluate_detections(predictions.get("ground_truth", []), predictions.get("detections", [])),
+                "tracking_identity": evaluate_tracking_and_identity(predictions.get("tracking_ground_truth", []), predictions.get("tracks", [])),
                 "semantic": evaluate_semantics(predictions.get("semantic_ground_truth", []), predictions.get("semantics", [])),
                 "calibration": expected_calibration_error(predictions.get("calibration", [])),
                 "latency_resources": evaluate_latency_resources(predictions.get("runtime_metrics")),

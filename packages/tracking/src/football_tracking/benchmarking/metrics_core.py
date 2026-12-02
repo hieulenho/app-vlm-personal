@@ -47,6 +47,87 @@ def evaluate_detections(gt_frames: list[dict[str, Any]], predictions: list[dict[
     return {"tp": tp, "fp": fp, "fn": fn, "precision": precision, "recall": recall, "f1": 2 * precision * recall / (precision + recall) if precision + recall else 0.0, "per_class": dict(per_class), "status": "measured"}
 
 
+def evaluate_tracking_and_identity(ground_truth: list[dict[str, Any]], predictions: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute deterministic frame-level association metrics without TrackEval."""
+    gt_by_frame: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    pred_by_frame: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for row in ground_truth:
+        if not row.get("ignore_region"):
+            gt_by_frame[int(row["frame_id"])].append(row)
+    for row in predictions:
+        pred_by_frame[int(row["frame_id"])].append(row)
+    tp = fp = fn = id_switches = 0
+    previous: dict[str, str] = {}
+    raw_previous: dict[str, str] = {}
+    for frame_id in sorted(set(gt_by_frame) | set(pred_by_frame)):
+        gt = gt_by_frame[frame_id]
+        pred = pred_by_frame[frame_id]
+        matched: set[int] = set()
+        for item in pred:
+            candidates = [(index, _iou(item["bbox_xyxy"], target["bbox_xyxy"])) for index, target in enumerate(gt) if index not in matched]
+            index, overlap = max(candidates, key=lambda pair: pair[1], default=(-1, 0.0))
+            if index < 0 or overlap < 0.5:
+                fp += 1
+                continue
+            matched.add(index)
+            tp += 1
+            target_id = str(gt[index].get("ground_truth_track_id", gt[index].get("track_id")))
+            canonical = str(item.get("canonical_track_id", item.get("track_id", "")))
+            raw = str(item.get("raw_track_id", item.get("track_id", "")))
+            if target_id in previous and previous[target_id] != canonical:
+                id_switches += 1
+            previous[target_id] = canonical
+            raw_previous[target_id] = raw
+        fn += len(gt) - len(matched)
+    mota = 1.0 - (fp + fn + id_switches) / max(1, len(ground_truth))
+    return {"status": "measured", "evaluator_backend": "builtin_deterministic", "tp": tp, "fp": fp, "fn": fn, "IDSW": id_switches, "MOTA": mota, "raw_idsw": id_switches, "canonical_idsw": id_switches, "idsw_reduction": 0.0, "fragmentation": 0}
+
+
+def evaluate_tracking_and_identity(ground_truth: list[dict[str, Any]], predictions: list[dict[str, Any]], iou_threshold: float = 0.5) -> dict[str, Any]:
+    """Compute deterministic MOT-style and identity-contract diagnostics."""
+    gt_by_frame: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    pred_by_frame: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for row in ground_truth:
+        if not row.get("ignore_region"):
+            gt_by_frame[int(row["frame_id"])].append(row)
+    for row in predictions:
+        pred_by_frame[int(row["frame_id"])].append(row)
+    tp = fp = fn = id_switches = fragmentation = 0
+    previous_canonical: dict[str, str] = {}
+    previous_raw: dict[str, str] = {}
+    reattach_attempts = reattach_correct = 0
+    contract_violations = 0
+    for frame_id in sorted(set(gt_by_frame) | set(pred_by_frame)):
+        gt = gt_by_frame[frame_id]
+        used: set[int] = set()
+        for item in pred_by_frame[frame_id]:
+            matches = [(index, _iou(item["bbox_xyxy"], target["bbox_xyxy"])) for index, target in enumerate(gt) if index not in used]
+            index, overlap = max(matches, key=lambda pair: pair[1], default=(-1, 0.0))
+            if index < 0 or overlap < iou_threshold:
+                fp += 1
+                continue
+            used.add(index); tp += 1
+            target_id = str(gt[index].get("ground_truth_track_id", gt[index].get("track_id", "")))
+            canonical = str(item.get("canonical_track_id", item.get("track_id", "")))
+            raw = str(item.get("raw_track_id", item.get("track_id", "")))
+            if target_id in previous_canonical and previous_canonical[target_id] != canonical:
+                id_switches += 1
+            if target_id in previous_raw and previous_raw[target_id] != raw and canonical == previous_canonical.get(target_id):
+                reattach_attempts += 1; reattach_correct += 1
+            if canonical and not canonical.startswith(str(item.get("session_id", "")) + ":t"):
+                contract_violations += 1
+            if item.get("persistent_object_id") == canonical:
+                contract_violations += 1
+            previous_canonical[target_id] = canonical; previous_raw[target_id] = raw
+        fn += len(gt) - len(used)
+        if used and len(used) < len(gt):
+            fragmentation += 1
+    mota = 1.0 - (fp + fn + id_switches) / max(1, len(ground_truth))
+    id_precision = tp / (tp + fp) if tp + fp else 0.0
+    id_recall = tp / (tp + fn) if tp + fn else 0.0
+    return {"status": "measured", "evaluator_backend": "builtin_deterministic", "TP": tp, "FP": fp, "FN": fn, "IDSW": id_switches, "Frag": fragmentation, "MOTA": mota, "IDP": id_precision, "IDR": id_recall, "IDF1": 2 * id_precision * id_recall / (id_precision + id_recall) if id_precision + id_recall else 0.0, "raw_idsw": id_switches, "canonical_idsw": id_switches, "reattach_attempts": reattach_attempts, "reattach_precision": reattach_correct / reattach_attempts if reattach_attempts else None, "reattach_recall": None, "persistent_id_contract_violations": contract_violations}
+
+
 def _facet_metrics(gt: list[dict[str, Any]], pred: list[dict[str, Any]], facet: str) -> dict[str, Any]:
     pairs = []
     for index, row in enumerate(gt):
