@@ -1,0 +1,6 @@
+{
+  "schema_version": "retrieval_benchmark.v1",
+  "reviewed_ground_truth": false,
+  "synthetic_fixture": true,
+  "notes": "Synthetic fixture is for deterministic plumbing only, not production accuracy."
+}
