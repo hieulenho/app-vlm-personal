@@ -13,9 +13,10 @@ from football_tracking.locate_tracking.failure_analysis.summary import analyze_f
 from football_tracking.locate_tracking.reporting.demo_manifest import build_demo_manifest
 from football_tracking.locate_tracking.reporting.report_builder import generate_language_report
 
-MANIFEST = Path("data/language_tracking/benchmark_manifest.json")
-PRED_FULL = Path("data/language_tracking/smoke/predictions_full_system.json")
-PRED_BASELINE = Path("data/language_tracking/smoke/predictions_single_frame.json")
+FIXTURE_ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "language_benchmark"
+MANIFEST = FIXTURE_ROOT / "benchmark_manifest.json"
+PRED_FULL = FIXTURE_ROOT / "predictions_full_system.json"
+PRED_BASELINE = FIXTURE_ROOT / "predictions_single_frame.json"
 
 
 def test_language_benchmark_validation_and_full_evaluation(tmp_path: Path) -> None:

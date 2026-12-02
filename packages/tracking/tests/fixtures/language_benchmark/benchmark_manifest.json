@@ -1,0 +1,58 @@
+{
+  "benchmark_name": "language_tracking_subset",
+  "benchmark_version": "0.1.0",
+  "dataset_name": "synthetic_fixture",
+  "split": "dev",
+  "annotation_policy": "Synthetic contract fixture; no media or model is loaded.",
+  "sequences": [
+    {
+      "sequence_name": "video_1",
+      "split": "dev",
+      "source_video": "D:\\APP_VLM\\.personal-staging\\app-vlm-personal\\packages\\tracking\\tests\\fixtures\\language_benchmark\\source_stub.txt",
+      "mot_ground_truth_path": "D:\\APP_VLM\\.personal-staging\\app-vlm-personal\\packages\\tracking\\tests\\fixtures\\language_benchmark\\ground_truth.txt",
+      "frame_count": 4,
+      "fps": null,
+      "queries": [
+        {
+          "query_id": "q_green_goalkeeper",
+          "query_text": "the goalkeeper wearing green",
+          "query_mode": "single_target",
+          "query_category": "role",
+          "difficulty": "medium",
+          "evaluation_start_frame": 1,
+          "evaluation_end_frame": 4,
+          "target_gt_track_ids": [
+            3
+          ],
+          "identity_segments": [
+            {
+              "gt_track_id": 3,
+              "start_frame": 1,
+              "end_frame": 4,
+              "visibility_notes": "synthetic fixture"
+            }
+          ],
+          "loss_events": [],
+          "reacquisition_events": [
+            {
+              "event_id": "reaq_1",
+              "loss_event_id": null,
+              "target_lost_frame": 2,
+              "candidate_search_start": 3,
+              "candidate_search_end": 4,
+              "gt_reappearance_frame": 3,
+              "evaluation_start_frame": 3,
+              "evaluation_end_frame": 4,
+              "notes": "synthetic raw-ID transition"
+            }
+          ],
+          "notes": "contract fixture"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "generated_by": "phase-1-ci-fixture",
+    "requires_manual_review": false
+  }
+}

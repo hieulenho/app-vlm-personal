@@ -2,8 +2,9 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tracking" / "src"))
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "packages" / "tracking" / "src"))
+sys.path.insert(0, str(ROOT / "services" / "inference-api"))
 
 from football_tracking.data.schemas import BoundingBoxXYXY
 from football_tracking.tracking.identity_resolver import IdentityResolver

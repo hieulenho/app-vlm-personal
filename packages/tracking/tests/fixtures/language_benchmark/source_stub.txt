@@ -1,0 +1,1 @@
+synthetic fixture; no media is loaded by these contract tests
