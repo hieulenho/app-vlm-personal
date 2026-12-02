@@ -10,6 +10,41 @@ import numpy as np
 
 SCHEMA_VERSION = "vlm.split.v1"
 
+# Event contracts are additive to the existing split-service wire version.
+try:
+    from football_tracking.contracts import (  # type: ignore[import-not-found]
+        CONTRACT_SCHEMA_VERSION,
+        DECISION_SCHEMA_VERSION,
+        DETECTION_SCHEMA_VERSION,
+        SEMANTIC_EVIDENCE_SCHEMA_VERSION,
+        SEMANTIC_LABEL_SCHEMA_VERSION,
+        TRACK_SCHEMA_VERSION,
+        ContractError,
+        DecisionEvent,
+        DetectionEvent,
+        EventStatus,
+        IdentityStatus,
+        SemanticEvidence,
+        SemanticLabel,
+        TrackEvent,
+        semantic_update_is_newer,
+    )
+except ImportError:  # Keep legacy AST-extracted tests importable.
+    CONTRACT_SCHEMA_VERSION = "vlm.contracts.v1"
+    DETECTION_SCHEMA_VERSION = "detection.v1"
+    TRACK_SCHEMA_VERSION = "track.v1"
+    SEMANTIC_EVIDENCE_SCHEMA_VERSION = "semantic_evidence.v1"
+    SEMANTIC_LABEL_SCHEMA_VERSION = "semantic_label.v1"
+    DECISION_SCHEMA_VERSION = "decision.v1"
+    ContractError = ValueError
+    DecisionEvent = DetectionEvent = SemanticEvidence = SemanticLabel = TrackEvent = object
+    EventStatus = IdentityStatus = object
+
+    def semantic_update_is_newer(candidate, current):
+        if current is None:
+            return True
+        return int(candidate.get("label_revision", 0)) > int(current.get("label_revision", 0))
+
 
 def encode_frame(image: np.ndarray, quality: int = 85) -> str:
     ok, encoded = cv2.imencode(
