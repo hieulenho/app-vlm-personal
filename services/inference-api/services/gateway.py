@@ -365,7 +365,8 @@ class SplitVlmRealtimeEngine:
                 self._submit_semantic(image, track, frame_id)
         # Apply late Qwen results to historical rows as well as currently visible rows.
         for track_id, history_row in self.track_history.items():
-            semantic = self.semantic_cache.get(str(track.get("canonical_track_id") or (track.get("metadata") or {}).get("canonical_track_id") or f"{self.session_id}:t{track_id}"))
+            canonical_id = str(history_row.get("canonical_track_id") or f"{self.session_id}:t{track_id}")
+            semantic = self.semantic_cache.get(canonical_id)
             if not semantic:
                 continue
             history_row["semantic_timing"] = semantic.get("timing")
