@@ -1,0 +1,29 @@
+schema_version: taxonomy.v1
+taxonomy_id: traffic_vehicle
+taxonomy_version: traffic.vehicle.v1
+parents:
+  pedestrian: {}
+  bicycle: {}
+  motorcycle:
+    aliases: [motorbike]
+  car:
+    subtypes: [sedan, SUV, crossover, hatchback, coupe, station wagon, taxi]
+  van:
+    subtypes: [minivan, passenger van, cargo van, ambulance]
+  bus:
+    subtypes: [city bus, coach, minibus, school bus]
+  truck:
+    subtypes: [pickup truck, box truck, dump truck, tanker truck, tractor-trailer]
+  unknown: {}
+parent_aliases:
+  person: pedestrian
+  motorbike: motorcycle
+  automobile: car
+  lorry: truck
+color_aliases:
+  grey: gray
+colors: [black, white, gray, silver, red, blue, green, yellow, orange, brown, beige, maroon, purple, pink, gold, unknown]
+unknown_policy:
+  label: unknown
+  unannotated: not_annotated
+  not_visible: not_visible
