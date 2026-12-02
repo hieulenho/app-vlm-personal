@@ -151,7 +151,7 @@ class TrackerSession:
 def _session(session_id: str) -> TrackerSession:
     with _lock:
         if session_id not in _sessions:
-            _sessions[session_id] = TrackerSession()
+            _sessions[session_id] = TrackerSession(session_id=session_id)
         return _sessions[session_id]
 
 
