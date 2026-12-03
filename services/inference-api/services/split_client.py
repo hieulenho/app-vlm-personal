@@ -6,6 +6,13 @@ import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 from typing import Any
+import os
+
+try:
+    from .observability import request_headers
+except (ImportError, KeyError):  # AST-extracted compatibility path
+    def request_headers():
+        return {}
 
 
 class SplitServiceError(RuntimeError):
@@ -27,12 +34,16 @@ def _http_error(url: str, exc: HTTPError) -> SplitServiceError:
         f"Location={location!r}; body={body!r}"
     )
 
-def post_json(url: str, payload: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
+def post_json(url: str, payload: dict[str, Any], timeout: float = 30.0, headers: dict[str, str] | None = None) -> dict[str, Any]:
     body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    request_headers_value = {"Content-Type": "application/json", "Accept": "application/json", **request_headers(), **(headers or {})}
+    token = os.environ.get("VLM_INTERNAL_TOKEN")
+    if token:
+        request_headers_value["X-Internal-Token"] = token
     request = Request(
         url.rstrip("/") or url,
         data=body,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers=request_headers_value,
         method="POST",
     )
     try:
@@ -47,9 +58,14 @@ def post_json(url: str, payload: dict[str, Any], timeout: float = 30.0) -> dict[
     return result
 
 
-def get_json(url: str, timeout: float = 5.0) -> dict[str, Any]:
+def get_json(url: str, timeout: float = 5.0, headers: dict[str, str] | None = None) -> dict[str, Any]:
+    request_headers_value = {"Accept": "application/json", **request_headers(), **(headers or {})}
+    token = os.environ.get("VLM_INTERNAL_TOKEN")
+    if token:
+        request_headers_value["X-Internal-Token"] = token
+    request = Request(url, headers=request_headers_value, method="GET")
     try:
-        with urlopen(url, timeout=timeout) as response:
+        with urlopen(request, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         raise _http_error(url, exc) from exc

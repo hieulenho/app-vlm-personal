@@ -377,7 +377,7 @@ class SplitVlmRealtimeEngine:
             age = frame_id - self.first_seen[track_id] + 1
             raw_track_id = int(track.get("raw_track_id", metadata.get("raw_track_id", track_id)))
             pending = canonical_id in self.pending
-            semantic_state = str(semantic.get("status", "unknown")) if semantic else "pending" if pending else "candidate" if self.semantic_enabled else "unknown"
+            semantic_state = str(semantic.get("semantic_state", semantic.get("status", "unknown"))) if semantic else "pending" if pending else "candidate" if self.semantic_enabled else "unknown"
             status = "accepted" if semantic_state == "verified" else "unknown" if semantic_state in {"unknown", "rejected", "stale"} else "pending" if semantic_state == "pending" else "waiting" if semantic_state == "candidate" else "base"
             label, title, badge = display_fields(track_id, str(track.get("class_name", "object")), semantic, status)
             bbox = [int(round(value)) for value in track["bbox_xyxy"]]
@@ -413,6 +413,9 @@ class SplitVlmRealtimeEngine:
                 item["evidence_refs"] = semantic.get("evidence_refs") or (semantic.get("provenance") or {}).get("evidence_refs", [])
                 item["label_revision"] = int(semantic.get("label_revision", 1))
                 item["uncertainty"] = float(semantic.get("uncertainty", 1.0))
+                for key in ("decision_status", "decision_action", "decision_reason_codes", "decision_policy_version", "decision_event", "memory_refs"):
+                    if key in semantic:
+                        item[key] = semantic[key]
             previous = self.track_history.get(track_id)
             if previous and previous.get("image_data") and not item["image_data"]:
                 item["image_data"] = previous["image_data"]
@@ -431,6 +434,10 @@ class SplitVlmRealtimeEngine:
                 continue
             history_row["semantic_timing"] = semantic.get("timing")
             history_row["parse_error"] = semantic.get("parse_error")
+            history_row["semantic_state"] = semantic.get("semantic_state", semantic.get("status", "unknown"))
+            for key in ("decision_status", "decision_action", "decision_reason_codes", "decision_policy_version", "decision_event", "memory_refs"):
+                if key in semantic:
+                    history_row[key] = semantic[key]
             if not semantic.get("accepted"):
                 history_row["semantic_status"] = "unknown"
                 continue
@@ -469,7 +476,9 @@ class SplitVlmRealtimeEngine:
                 "track_ms": round(track_ms, 2),
                 "total_ms": round((perf_counter() - started) * 1000, 2),
                 "qwen_pending": len(self.pending),
+                "decision_pending": getattr(self, "decision_runtime", None).diagnostics().get("pending", 0) if getattr(self, "decision_runtime", None) is not None else 0,
             },
+            "identity_diagnostics": tracking_payload.get("identity_diagnostics", {}),
         }, semantic_enabled=self.semantic_enabled)
 
     def close(self) -> None:
