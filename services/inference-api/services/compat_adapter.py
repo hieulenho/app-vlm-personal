@@ -38,6 +38,11 @@ def adapt_track_row(row: dict[str, Any], *, semantic_enabled: bool = True) -> di
             "identity_confidence": float(row.get("identity_confidence", metadata.get("identity_confidence", 1.0))),
             "semantic_state": status,
             "semantic_status": legacy_status,
+            "decision_status": row.get("decision_status", row.get("decision_state")),
+            "decision_action": row.get("decision_action"),
+            "decision_reason_codes": list(row.get("decision_reason_codes") or []),
+            "decision_policy_version": row.get("decision_policy_version"),
+            "decision_event": row.get("decision_event"),
         }
     )
     # Never let an unverified state retain a legacy accepted flag.
