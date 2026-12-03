@@ -164,6 +164,7 @@
                                         <img class="listnhandang-full-child" alt="@item.DoiTuong.Nhan" src="@imgSrc" style="object-fit: cover; border-radius: 4px;">
                                         <b class="tn-i-tng">@item.DoiTuong.TenDoiTuong</b>
                                         <b class="nhn">@item.DoiTuong.Nhan</b>
+                                        <span class="semantic-badge @item.StatusCss">@item.StatusText</span>
                                         <span>@(item.DoiTuong.IdDoiTuong > 0 ? "Đã lưu · Sửa" : "Sửa / Lưu")</span>
                                     </div>
                                 }
@@ -220,6 +221,17 @@
         public string SaveKey { get; set; } = Guid.NewGuid().ToString();
         public bool Manual { get; set; }
         public bool Accepted { get; set; }
+        public string SemanticState { get; set; } = "unknown";
+        public string DecisionStatus { get; set; }
+        public string DecisionAction { get; set; }
+        public string[] DecisionReasonCodes { get; set; } = Array.Empty<string>();
+        public string CanonicalTrackId { get; set; }
+        public string PersistentObjectId { get; set; }
+        public double Confidence { get; set; }
+        public double Uncertainty { get; set; }
+        public string[] EvidenceRefs { get; set; } = Array.Empty<string>();
+        public string StatusText => SemanticState switch { "verified" => "Đã xác nhận", "candidate" => "Cần duyệt", "pending" => "Đang xử lý", "rejected" => "Từ chối", "stale" => "Cũ", "error" => "Lỗi", _ => "Chưa xác nhận" };
+        public string StatusCss => $"status-{SemanticState}";
         public long ThumbnailFrame { get; set; }
         public int Order { get; set; }
     }
@@ -303,12 +315,26 @@
         var key = track.ToString();
         var thumbFrame = det.TryGetProperty("thumbnail_frame", out var tf) && tf.TryGetInt64(out var n) ? n : 0;
         var accepted = det.TryGetProperty("semantic_status", out var status) && status.GetString() == "accepted";
+        var semanticState = det.TryGetProperty("semantic_state", out var state) ? state.GetString() : (accepted ? "verified" : "unknown");
+        var canonical = det.TryGetProperty("canonical_track_id", out var canonicalProp) ? canonicalProp.GetString() : key;
+        var decisionStatus = det.TryGetProperty("decision_status", out var decisionProp) ? decisionProp.GetString() : null;
+        var decisionAction = det.TryGetProperty("decision_action", out var actionProp) ? actionProp.GetString() : null;
+        var confidence = det.TryGetProperty("confidence", out var confidenceProp) && confidenceProp.TryGetDouble(out var confidenceValue) ? confidenceValue : 0d;
+        var uncertainty = det.TryGetProperty("uncertainty", out var uncertaintyProp) && uncertaintyProp.TryGetDouble(out var uncertaintyValue) ? uncertaintyValue : 1d;
+        var evidenceRefs = det.TryGetProperty("evidence_refs", out var refsProp) && refsProp.ValueKind == System.Text.Json.JsonValueKind.Array ? refsProp.EnumerateArray().Select(x => x.GetString()).Where(x => x != null).ToArray() : Array.Empty<string>();
         if (!trackItems.TryGetValue(key, out var item)) {
-            item = new DetectedItemModel { DoiTuong = selectedDto, SaveKey = key, ThumbnailBase64 = imageData, Accepted = accepted, ThumbnailFrame = thumbFrame, Order = trackItems.Count };
+            item = new DetectedItemModel { DoiTuong = selectedDto, SaveKey = key, ThumbnailBase64 = imageData, Accepted = accepted, SemanticState = semanticState ?? "unknown", CanonicalTrackId = canonical, DecisionStatus = decisionStatus, DecisionAction = decisionAction, Confidence = confidence, Uncertainty = uncertainty, EvidenceRefs = evidenceRefs, ThumbnailFrame = thumbFrame, Order = trackItems.Count };
             trackItems.Add(key, item);
         } else {
             if (!item.Manual && (!item.Accepted || accepted)) item.DoiTuong = selectedDto;
             item.Accepted |= accepted;
+            item.SemanticState = semanticState ?? item.SemanticState;
+            item.CanonicalTrackId = canonical ?? item.CanonicalTrackId;
+            item.DecisionStatus = decisionStatus ?? item.DecisionStatus;
+            item.DecisionAction = decisionAction ?? item.DecisionAction;
+            item.Confidence = confidence;
+            item.Uncertainty = uncertainty;
+            item.EvidenceRefs = evidenceRefs;
             if (!item.Manual && !string.IsNullOrEmpty(imageData) && (string.IsNullOrEmpty(item.ThumbnailBase64) || thumbFrame > item.ThumbnailFrame)) {
                 item.ThumbnailBase64 = imageData; item.ThumbnailFrame = thumbFrame;
             }
