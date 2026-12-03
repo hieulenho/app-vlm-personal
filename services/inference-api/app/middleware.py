@@ -27,7 +27,9 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
         expected = os.environ.get("VLM_API_KEY")
         mode = os.environ.get("VLM_AUTH_MODE", "off").lower()
         public = request.url.path.endswith("/health") or request.url.path.endswith("/ready") or request.url.path == "/"
-        if expected and mode == "required" and not public:
+        if mode == "required" and not public:
+            if not expected:
+                return JSONResponse({"error_code": "UNAUTHORIZED", "message": "Authentication is not configured"}, status_code=503)
             supplied = request.headers.get("Authorization", "")
             token = supplied.removeprefix("Bearer ").strip()
             if not token or not hmac.compare_digest(token, expected):
