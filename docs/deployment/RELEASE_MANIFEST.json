@@ -1,0 +1,15 @@
+{
+  "schema_version": "release_manifest.v1",
+  "status": "PRODUCTION_PENDING",
+  "release_images": {
+    "gateway": {"repository": "hieulenho/app-vlm-gateway", "tag": null, "digest": null},
+    "yolo": {"repository": "hieulenho/app-vlm-yolo", "tag": null, "digest": null},
+    "tracking": {"repository": "hieulenho/app-vlm-tracking", "tag": null, "digest": null},
+    "qwen": {"repository": "hieulenho/app-vlm-qwen", "tag": null, "digest": null}
+  },
+  "model_revisions": [],
+  "dependency_manifest_hash": null,
+  "compose_config_hash": null,
+  "license_manifest": "LICENSE_MANIFEST.md",
+  "note": "Populate immutable digests and hashes in the release pipeline; no weights or secrets belong in this file."
+}
