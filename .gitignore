@@ -19,6 +19,14 @@ data/
 !/packages/tracking/scripts/data/diagnose_video_tracks.py
 **/data/vlm_sessions/
 *.log
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+*.pfx
+*.p12
+.camera_credentials/
 *.tmp
 
 # Model weights and caches (weights are provisioned separately)

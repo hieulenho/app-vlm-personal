@@ -13,7 +13,8 @@ services:
     depends_on:
       vlm-yolo: {condition: service_healthy}
       vlm-tracking: {condition: service_healthy}
-      vlm-qwen: {condition: service_healthy}
+      # Semantic is optional: detector/tracker must start in degraded mode when Qwen is unavailable.
+      vlm-qwen: {condition: service_started}
   vlm-yolo:
     image: ${VLM_YOLO_IMAGE:-hieulenho/app-vlm-yolo:latest}
     environment:
