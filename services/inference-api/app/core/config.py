@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     WORKERS: int = 1
     
     # CORS Settings
-    BACKEND_CORS_ORIGINS: list = ["*"]
+    BACKEND_CORS_ORIGINS: list = ["http://localhost:18080", "http://127.0.0.1:18080", "http://localhost:5028"]
     
     # Video Processing
     MAX_VIDEO_SIZE_MB: int = 100

@@ -1,7 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .core.config import settings
-from .api import routes
+from .api import routes, review_routes
+from .middleware import ApiKeyMiddleware, CorrelationMiddleware
 
 # Create FastAPI app
 app = FastAPI(
@@ -12,17 +13,23 @@ app = FastAPI(
     redoc_url="/redoc"
 )
 
-# Configure CORS
+# Correlation and optional fail-closed API key middleware.
+app.add_middleware(CorrelationMiddleware)
+app.add_middleware(ApiKeyMiddleware)
+
+# Configure CORS. Wildcard origins never use credentials.
+_origins = settings.BACKEND_CORS_ORIGINS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.BACKEND_CORS_ORIGINS,
-    allow_credentials=True,
+    allow_origins=_origins,
+    allow_credentials="*" not in _origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Include routers
-app.include_router(routes.router, prefix=settings.API_V1_STR, tags=["Military Detection"])
+app.include_router(routes.router, prefix=settings.API_V1_STR, tags=["Inference"])
+app.include_router(review_routes.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/")

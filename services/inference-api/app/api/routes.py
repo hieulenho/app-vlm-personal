@@ -373,11 +373,22 @@ async def detect_video_file_and_return(
 
 @router.get("/health")
 async def health_check():
-    """Health check endpoint"""
-    import torch
-    return {
-        "status": "healthy",
-        "cuda_available": torch.cuda.is_available(),
-        "models_supported": ["vlm_qwen2b", "vlm_qwen4b", "yolov8n", "yolov8s", "yolov8m", "yolov8l", "yolov8x"],
-        "detection_classes": ["Traffic (Car, SUV, Sedan, Truck, Bus, Motorcycle, Pedestrian)", "Military (Aircraft, Warship)"],
-    }
+    """Fast liveness probe; it does not load models or call dependencies."""
+    return {"schema_version": "observability_contract.v1", "status": "alive", "service": "vlm-inference-api", "split_mode": os.environ.get("VLM_SPLIT_SERVICES", "false").lower() in {"1", "true", "yes", "on"}, "models_supported": ["vlm_qwen2b", "vlm_qwen4b", "yolov8n", "yolov8s", "yolov8m", "yolov8l", "yolov8x"]}
+
+
+@router.get("/ready")
+async def readiness_check():
+    """Bounded readiness: detector/tracker are core; semantic may be degraded."""
+    dependencies = {"detector": "unknown", "tracker": "unknown", "semantic": "degraded"}
+    if os.environ.get("VLM_SPLIT_SERVICES", "false").lower() in {"1", "true", "yes", "on"}:
+        from services.split_client import get_json, SplitServiceError
+        checks = {"detector": os.environ.get("SPLIT_DETECTOR_URL", "http://vlm-yolo:8001"), "tracker": os.environ.get("SPLIT_TRACKER_URL", "http://vlm-tracking:8002"), "semantic": os.environ.get("SPLIT_SEMANTIC_URL", "http://vlm-qwen:8003")}
+        for name, url in checks.items():
+            try:
+                get_json(f"{url.rstrip('/')}/ready", timeout=0.5)
+                dependencies[name] = "ready"
+            except SplitServiceError:
+                dependencies[name] = "degraded" if name == "semantic" else "unavailable"
+    core_ready = dependencies["detector"] in {"ready", "unknown"} and dependencies["tracker"] in {"ready", "unknown"}
+    return {"schema_version": "observability_contract.v1", "status": "ready" if core_ready else "degraded", "dependencies": dependencies, "timestamp": time.time()}
