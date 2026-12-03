@@ -32,6 +32,8 @@ def _build_parser() -> argparse.ArgumentParser:
     decision_benchmark.add_argument("--config", type=Path, required=True)
     decision_benchmark.add_argument("--output-dir", type=Path)
     decision_benchmark.add_argument("--overwrite", action="store_true")
+    learning_benchmark = commands.add_parser("run-learning-benchmark", help="Run the offline learning benchmark.")
+    learning_benchmark.add_argument("--config", type=Path, required=True)
     for name, help_text in {
         "track-video": "Track a video using an explicit tracking config.",
         "cache-detections": "Create shared detections for tracker comparisons.",
@@ -90,6 +92,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = run_decision_benchmark(args.config, args.output_dir, overwrite=args.overwrite)
             print(json.dumps(result, indent=2, sort_keys=True))
             return {"PASS": 0, "DATA_REQUIRED": 3, "FAIL": 1}.get(result["status"], 2)
+        if args.command == "run-learning-benchmark":
+            from football_tracking.learning.benchmark import run_learning_benchmark
+            result = run_learning_benchmark(args.config)
+            print(json.dumps(result, indent=2, sort_keys=True))
+            return {"PASS": 0, "DATA_REQUIRED": 3, "TRAINING_BACKEND_PENDING": 3, "FAIL": 1}.get(result["status"], 2)
         if args.command == "validate-dataset":
             from football_tracking.data.benchmark_dataset import DatasetManifest, validate_dataset_manifest
             from football_tracking.data.taxonomy import VehicleTaxonomy
