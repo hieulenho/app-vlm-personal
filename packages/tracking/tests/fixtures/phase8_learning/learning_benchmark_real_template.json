@@ -1,0 +1,7 @@
+{
+  "schema_version": "learning_benchmark_config.v1",
+  "reviewed_ground_truth": false,
+  "training_backend": false,
+  "synthetic_fixture": false,
+  "notes": "Provide reviewed learning data and an approved backend outside git."
+}
