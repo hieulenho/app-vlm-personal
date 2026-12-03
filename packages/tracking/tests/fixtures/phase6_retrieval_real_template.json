@@ -1,0 +1,6 @@
+{
+  "schema_version": "retrieval_benchmark.v1",
+  "reviewed_ground_truth": false,
+  "synthetic_fixture": false,
+  "notes": "Provide a reviewed multi-session corpus and embedding manifest before making retrieval claims."
+}

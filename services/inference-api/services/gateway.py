@@ -128,6 +128,13 @@ class SplitVlmRealtimeEngine:
         self._task = self._load_semantic_task()
         self.evidence_policy = EvidencePolicy.from_task(self._task, environ=os.environ)
         self.evidence_history = EvidenceHistory(self.evidence_policy)
+        self.memory_runtime = None
+        if os.environ.get("MEMORY_ENABLED", "false").lower() in {"1", "true", "yes"}:
+            try:
+                from .memory_runtime import MemoryRuntime
+                self.memory_runtime = MemoryRuntime()
+            except Exception as exc:  # memory must remain a degraded optional dependency
+                self.last_worker_error = f"memory disabled: {exc}"
 
     def _load_semantic_task(self) -> dict[str, Any]:
         candidates = [
@@ -260,6 +267,10 @@ class SplitVlmRealtimeEngine:
                 if semantic_update_is_newer(result, previous):
                     result.setdefault("evidence_refs", list(result.get("evidence_refs") or []))
                     self.semantic_cache[canonical_id] = result
+                    memory_runtime = getattr(self, "memory_runtime", None)
+                    if memory_runtime is not None:
+                        key = f"{self.session_id}|{canonical_id}|{result.get('label_revision', 1)}"
+                        memory_runtime.enqueue_candidate(lambda: None, key)
                 self.worker_model_id = result.get("model_id")
                 self.worker_quantization = result.get("quantization")
                 self.last_worker_status = "ready"
@@ -413,4 +424,7 @@ class SplitVlmRealtimeEngine:
         }, semantic_enabled=self.semantic_enabled)
 
     def close(self) -> None:
+        memory_runtime = getattr(self, "memory_runtime", None)
+        if memory_runtime is not None:
+            memory_runtime.close()
         self.executor.shutdown(wait=False, cancel_futures=True)

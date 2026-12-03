@@ -53,6 +53,7 @@ class SemanticProviderRequest:
     base_class: str="object"; track_id: int|None=None; raw_track_id: int|None=None; persistent_object_id: str|None=None
     generation_id: int=0; task_type: TaskType=TaskType.CLASSIFY_ATTRIBUTE; variant: str="vlm_qwen2b"
     requested_provider: str|None=None; semantic_task: dict[str,Any]=field(default_factory=dict)
+    rag_context: dict[str,Any]|None=None
     taxonomy_version: str="traffic.vehicle.v1"; prompt_version: str="compact.v1"; deadline_ms: int=180000; timestamp: str=field(default_factory=_now)
     schema_version: str=REQUEST_SCHEMA
     def __post_init__(self):
@@ -60,7 +61,7 @@ class SemanticProviderRequest:
         if self.frame_id < 1 or self.label_revision < 1: raise ValueError("invalid request frame/revision")
     @classmethod
     def from_wire_payload(cls, payload: dict[str,Any]):
-        return cls(request_id=str(payload.get("request_id") or f"{payload.get('session_id','default')}:{payload.get('track_id',0)}:{payload.get('frame_id',0)}"), session_id=str(payload.get("session_id","default")), canonical_track_id=str(payload.get("canonical_track_id") or f"{payload.get('session_id','default')}:t{payload.get('track_id',0)}"), frame_id=int(payload["frame_id"]), label_revision=int(payload.get("label_revision",1)), evidence_refs=tuple(payload.get("evidence_refs") or []), evidence_frames=tuple(payload.get("evidence_frames") or [int(payload["frame_id"])]), image_b64=str(payload["image"]), base_class=str(payload.get("base_class","object")), track_id=payload.get("track_id"), raw_track_id=payload.get("raw_track_id"), generation_id=int(payload.get("generation_id",0)), variant=str(payload.get("variant","vlm_qwen2b")), requested_provider=payload.get("requested_provider"), semantic_task=dict(payload.get("semantic_task") or {}), taxonomy_version=str(payload.get("taxonomy_version","traffic.vehicle.v1")), prompt_version=str(payload.get("prompt_version","compact.v1")), deadline_ms=int(payload.get("timeout_ms",180000)))
+        return cls(request_id=str(payload.get("request_id") or f"{payload.get('session_id','default')}:{payload.get('track_id',0)}:{payload.get('frame_id',0)}"), session_id=str(payload.get("session_id","default")), canonical_track_id=str(payload.get("canonical_track_id") or f"{payload.get('session_id','default')}:t{payload.get('track_id',0)}"), frame_id=int(payload["frame_id"]), label_revision=int(payload.get("label_revision",1)), evidence_refs=tuple(payload.get("evidence_refs") or []), evidence_frames=tuple(payload.get("evidence_frames") or [int(payload["frame_id"])]), image_b64=str(payload["image"]), base_class=str(payload.get("base_class","object")), track_id=payload.get("track_id"), raw_track_id=payload.get("raw_track_id"), generation_id=int(payload.get("generation_id",0)), variant=str(payload.get("variant","vlm_qwen2b")), requested_provider=payload.get("requested_provider"), semantic_task=dict(payload.get("semantic_task") or {}), rag_context=payload.get("rag_context"), taxonomy_version=str(payload.get("taxonomy_version","traffic.vehicle.v1")), prompt_version=str(payload.get("prompt_version","compact.v1")), deadline_ms=int(payload.get("timeout_ms",180000)))
     def to_dict(self): return {**self.__dict__, "task_type": self.task_type.value, "evidence_refs": list(self.evidence_refs), "evidence_frames": list(self.evidence_frames)}
 
 @dataclass(frozen=True)
