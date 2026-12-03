@@ -128,6 +128,13 @@ class SplitVlmRealtimeEngine:
         self._task = self._load_semantic_task()
         self.evidence_policy = EvidencePolicy.from_task(self._task, environ=os.environ)
         self.evidence_history = EvidenceHistory(self.evidence_policy)
+        self.decision_runtime = None
+        if os.environ.get("DECISION_MODE", "off").lower() in {"shadow", "enforce"}:
+            try:
+                from .decision_runtime import DecisionRuntime
+                self.decision_runtime = DecisionRuntime(callback=self._decision_done)
+            except Exception as exc:  # decision must remain a degraded optional dependency
+                self.last_worker_error = f"decision disabled: {exc}"
         self.memory_runtime = None
         if os.environ.get("MEMORY_ENABLED", "false").lower() in {"1", "true", "yes"}:
             try:
@@ -151,6 +158,9 @@ class SplitVlmRealtimeEngine:
 
     def reset(self) -> None:
         with self.lock:
+            decision_runtime = getattr(self, "decision_runtime", None)
+            if decision_runtime is not None:
+                decision_runtime.reset()
             self.generation += 1
             self.generation_id += 1
             self.session_id = f"gateway_{self.model_variant}_{os.getpid()}_{id(self)}_{self.generation_id}"
@@ -241,6 +251,34 @@ class SplitVlmRealtimeEngine:
         )
         future.add_done_callback(lambda completed: self._semantic_done(canonical_id, frame_id, completed, generation, submitted))
 
+    def _decision_done(self, result: Any) -> None:
+        """Merge a late decision without weakening session/revision fencing."""
+        try:
+            with self.lock:
+                if result.generation_id != self.generation_id or result.session_id != self.session_id:
+                    return
+                current = self.semantic_cache.get(result.canonical_track_id)
+                if current is not None and int(current.get("label_revision", 1)) > result.label_revision:
+                    return
+                row = dict(current or {})
+                row.update({
+                    "decision_status": result.status.value,
+                    "decision_action": result.action.value,
+                    "decision_reason_codes": [code.value for code in result.reason_codes],
+                    "decision_policy_version": result.policy_version,
+                    "decision_event": result.to_dict(),
+                    "semantic_state": result.status.value,
+                    "accepted": result.accepted,
+                    "label_revision": result.label_revision,
+                    "evidence_refs": list(result.evidence_refs),
+                    "memory_refs": list(result.memory_refs),
+                })
+                self.semantic_cache[result.canonical_track_id] = row
+                self.last_worker_status = "ready"
+        except Exception as exc:  # late decision must never fail the stream
+            with self.lock:
+                self.last_worker_error = str(exc)
+
     @staticmethod
     def _crop(frame: np.ndarray, bbox: list[int]) -> np.ndarray:
         height, width = frame.shape[:2]
@@ -271,6 +309,17 @@ class SplitVlmRealtimeEngine:
                     if memory_runtime is not None:
                         key = f"{self.session_id}|{canonical_id}|{result.get('label_revision', 1)}"
                         memory_runtime.enqueue_candidate(lambda: None, key)
+                    decision_runtime = getattr(self, "decision_runtime", None)
+                    if decision_runtime is not None:
+                        decision_runtime.submit_semantic(
+                            result=result,
+                            session_id=self.session_id,
+                            generation_id=self.generation_id,
+                            canonical_track_id=canonical_id,
+                            raw_track_id=result.get("raw_track_id"),
+                            evidence_metadata=result.get("evidence_metadata", ()),
+                        )
+                        self.last_worker_status = "decision_pending"
                 self.worker_model_id = result.get("model_id")
                 self.worker_quantization = result.get("quantization")
                 self.last_worker_status = "ready"
@@ -424,6 +473,9 @@ class SplitVlmRealtimeEngine:
         }, semantic_enabled=self.semantic_enabled)
 
     def close(self) -> None:
+        decision_runtime = getattr(self, "decision_runtime", None)
+        if decision_runtime is not None:
+            decision_runtime.close()
         memory_runtime = getattr(self, "memory_runtime", None)
         if memory_runtime is not None:
             memory_runtime.close()

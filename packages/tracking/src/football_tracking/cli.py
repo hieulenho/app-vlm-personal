@@ -28,6 +28,10 @@ def _build_parser() -> argparse.ArgumentParser:
     retrieval.add_argument("--config", type=Path, required=True)
     migrate = commands.add_parser("memory-migrate", help="Apply object-memory SQLite migrations.")
     migrate.add_argument("--db", type=Path, required=True)
+    decision_benchmark = commands.add_parser("run-decision-benchmark", help="Run the deterministic decision benchmark.")
+    decision_benchmark.add_argument("--config", type=Path, required=True)
+    decision_benchmark.add_argument("--output-dir", type=Path)
+    decision_benchmark.add_argument("--overwrite", action="store_true")
     for name, help_text in {
         "track-video": "Track a video using an explicit tracking config.",
         "cache-detections": "Create shared detections for tracker comparisons.",
@@ -81,6 +85,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             connection.close()
             print(json.dumps({"status": "PASS", "applied": applied}, indent=2, sort_keys=True))
             return 0
+        if args.command == "run-decision-benchmark":
+            from football_tracking.decision.benchmark import run_decision_benchmark
+            result = run_decision_benchmark(args.config, args.output_dir, overwrite=args.overwrite)
+            print(json.dumps(result, indent=2, sort_keys=True))
+            return {"PASS": 0, "DATA_REQUIRED": 3, "FAIL": 1}.get(result["status"], 2)
         if args.command == "validate-dataset":
             from football_tracking.data.benchmark_dataset import DatasetManifest, validate_dataset_manifest
             from football_tracking.data.taxonomy import VehicleTaxonomy

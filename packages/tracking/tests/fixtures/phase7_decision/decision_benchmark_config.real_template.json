@@ -1,0 +1,7 @@
+{
+  "schema_version": "decision_benchmark_config.v1",
+  "mode": "dataset",
+  "synthetic_fixture": false,
+  "reviewed_ground_truth": false,
+  "notes": "Provide reviewed decision ground truth and held-out calibration data outside git."
+}
