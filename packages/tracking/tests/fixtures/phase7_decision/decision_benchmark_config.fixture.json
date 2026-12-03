@@ -1,0 +1,6 @@
+{
+  "schema_version": "decision_benchmark_config.v1",
+  "mode": "fixture",
+  "synthetic_fixture": true,
+  "reviewed_ground_truth": false
+}
