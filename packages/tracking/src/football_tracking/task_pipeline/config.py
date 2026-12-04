@@ -273,6 +273,15 @@ class TrackerTaskConfig:
 
 
 @dataclass(frozen=True)
+class IdentityTaskConfig:
+    reattach_window_frames: int = 60
+    max_center_distance: float = 0.20
+    min_match_score: float = 0.78
+    ambiguity_margin: float = 0.10
+    max_size_ratio: float = 2.0
+
+
+@dataclass(frozen=True)
 class SemanticTaskConfig:
     enabled: bool
     provider: str
@@ -360,6 +369,7 @@ class TaskPipelineConfig:
     detector: DetectorTaskConfig
     tracker: TrackerTaskConfig
     semantic: SemanticTaskConfig
+    identity: IdentityTaskConfig
     render: dict[str, Any]
 
     def semantic_event_payload(self) -> dict[str, Any]:
@@ -720,6 +730,17 @@ def load_task_pipeline_config(path: str | Path) -> TaskPipelineConfig:
     if not 64 <= semantic.crop_size <= 1024:
         raise TaskPipelineConfigError("semantic.crop_size must be in [64, 1024].")
 
+    identity_raw = _mapping(root.get("identity", {}), "identity")
+    identity = IdentityTaskConfig(
+        reattach_window_frames=int(identity_raw.get("reattach_window_frames", 60)),
+        max_center_distance=float(identity_raw.get("max_center_distance", 0.20)),
+        min_match_score=float(identity_raw.get("min_match_score", 0.78)),
+        ambiguity_margin=float(identity_raw.get("ambiguity_margin", 0.10)),
+        max_size_ratio=float(identity_raw.get("max_size_ratio", 2.0)),
+    )
+    if identity.reattach_window_frames < 1 or identity.max_center_distance <= 0 or identity.min_match_score < 0 or identity.min_match_score > 1:
+        raise TaskPipelineConfigError("identity thresholds are invalid")
+
     render = _mapping(root.get("render", {}), "render")
     return TaskPipelineConfig(
         config_path=resolved,
@@ -730,5 +751,6 @@ def load_task_pipeline_config(path: str | Path) -> TaskPipelineConfig:
         detector=detector,
         tracker=tracker,
         semantic=semantic,
+        identity=identity,
         render=render,
     )
