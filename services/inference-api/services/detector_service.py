@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from typing import Any
 
 import numpy as np
@@ -10,8 +11,10 @@ from fastapi import FastAPI, HTTPException
 
 from .contracts import SCHEMA_VERSION, decode_frame
 from .runtime import build_tracking_config, resolve_checkpoint
+from .internal_auth import InternalAuthMiddleware
 
 app = FastAPI(title="VLM YOLO detector", version="1.0")
+app.add_middleware(InternalAuthMiddleware)
 _detector: Any | None = None
 _config: Any | None = None
 _checkpoint_type = "yolo"
@@ -19,6 +22,7 @@ _preprocessor: Any | None = None
 _prediction: Any | None = None
 _to_detections: Any | None = None
 _standard_detectors: dict[tuple[str, bool, bool], Any] = {}
+_load_lock = threading.Lock()
 
 
 def _standard_detector(model_name: str, use_gpu: bool, use_tensorrt: bool) -> Any:
@@ -44,6 +48,14 @@ def _load() -> None:
     global _detector, _config, _checkpoint_type, _preprocessor, _prediction, _to_detections
     if _detector is not None:
         return
+    with _load_lock:
+        if _detector is not None:
+            return
+        _load_locked()
+
+
+def _load_locked() -> None:
+    global _detector, _config, _checkpoint_type, _preprocessor, _prediction, _to_detections
     from football_tracking.detection.detector_factory import create_detector
     from football_tracking.detection.preprocessing import FramePreprocessor
     from football_tracking.tracking.pipeline import (

@@ -18,11 +18,13 @@ from .runtime import tracking_root
 from .inference_config import profile_for_request
 from .qwen_backend import QwenBackend
 from .qwen_provider import QwenProvider
+from .internal_auth import InternalAuthMiddleware
 from football_tracking.semantic import HybridVlmPolicy, SemanticProviderRequest
 from football_tracking.semantic.provider import LocateAnythingBoundaryProvider, MockSemanticProvider, ProviderRegistry
 from football_tracking.semantic.router import HybridSemanticRouter
 
 app = FastAPI(title="VLM Qwen semantic service", version="1.0")
+app.add_middleware(InternalAuthMiddleware)
 _backend = QwenBackend()
 _lock = threading.RLock()
 _policy = HybridVlmPolicy.from_task({}, environ=os.environ)

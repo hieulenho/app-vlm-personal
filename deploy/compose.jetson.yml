@@ -32,7 +32,7 @@ services:
       vlm-tracking:
         condition: service_healthy
       vlm-qwen:
-        condition: service_healthy
+        condition: service_started
     environment:
       HOST: 0.0.0.0
       PORT: 8000
@@ -133,7 +133,7 @@ services:
       vlm-dotnet-api:
         condition: service_started
     ports:
-      - "${VLM_BIND_ADDRESS:-0.0.0.0}:${VLM_PORT:-18080}:80"
+      - "${VLM_BIND_ADDRESS:-127.0.0.1}:${VLM_PORT:-18080}:80"
     environment:
       BACKEND_API_URL: same-origin
       DOTNET_API_URL: /dotnet-api/

@@ -15,6 +15,7 @@ from ..utils.image_utils import (
 from services.gateway import SplitVlmRealtimeEngine, SplitYoloDetector, annotate_frame
 from ..utils.video_utils import VideoProcessor, test_camera_connection, extract_frames_from_video
 from ..core.config import settings
+from ..utils.source_validation import validate_capture_source, validate_stream_source
 
 router = APIRouter()
 
@@ -85,8 +86,12 @@ async def detect_objects(
     YOLO26 + TrackTrack + Qwen3-VL) or standard YOLOv8 (n/s/m/l/x).
     """
     try:
-        image_bytes = await file.read()
-        image = read_image_from_bytes(image_bytes)
+        image_bytes = await file.read(settings.MAX_IMAGE_SIZE_MB * 1024 * 1024 + 1)
+        image = read_image_from_bytes(
+            image_bytes,
+            max_bytes=settings.MAX_IMAGE_SIZE_MB * 1024 * 1024,
+            max_pixels=settings.MAX_IMAGE_PIXELS,
+        )
 
         engine = get_detector(model, use_gpu, use_tensorrt)
 
@@ -170,8 +175,11 @@ async def start_direct_capture(
     or direct screen capture without going through HTTP/RTSP.
     """
     try:
+        source = validate_capture_source(device)
+        if not 1 <= width <= 7680 or not 1 <= height <= 4320 or not 1 <= fps <= 240:
+            raise ValueError("capture dimensions or FPS are outside configured bounds")
         status = await run_in_threadpool(direct_capture.start,
-            source=device,
+            source=source,
             model_name=model,
             use_gpu=use_gpu,
             detector_getter=lambda name, gpu, trt: get_detector(name, gpu, trt, source_scope="capture"),
@@ -242,6 +250,7 @@ async def stream_direct_capture_mjpeg():
 async def test_stream(url: str = Form(...)):
     """Test camera stream connection"""
     try:
+        url = validate_stream_source(url)
         result = test_camera_connection(url, timeout=settings.STREAM_TIMEOUT)
         if not result["success"]:
             raise HTTPException(status_code=400, detail=result["error"])
@@ -257,6 +266,9 @@ async def detect_from_stream(
 ):
     """Detect objects from video stream"""
     try:
+        url = validate_stream_source(url)
+        if not 1 <= num_frames <= 300:
+            raise ValueError("num_frames must be between 1 and 300")
         processor = VideoProcessor(url, skip_frames=5)
         all_results = []
         frame_count = 0
@@ -391,4 +403,6 @@ async def readiness_check():
             except SplitServiceError:
                 dependencies[name] = "degraded" if name == "semantic" else "unavailable"
     core_ready = dependencies["detector"] in {"ready", "unknown"} and dependencies["tracker"] in {"ready", "unknown"}
-    return {"schema_version": "observability_contract.v1", "status": "ready" if core_ready else "degraded", "dependencies": dependencies, "timestamp": time.time()}
+    status = "ready" if core_ready and dependencies["semantic"] == "ready" else ("degraded" if core_ready else "unavailable")
+    payload = {"schema_version": "observability_contract.v1", "status": status, "dependencies": dependencies, "timestamp": time.time()}
+    return JSONResponse(payload, status_code=200 if core_ready else 503)

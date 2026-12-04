@@ -10,8 +10,10 @@ from fastapi import FastAPI, HTTPException
 
 from .contracts import SCHEMA_VERSION, decode_frame
 from .runtime import build_tracking_config, tracking_root
+from .internal_auth import InternalAuthMiddleware
 
 app = FastAPI(title="VLM tracker", version="1.0")
+app.add_middleware(InternalAuthMiddleware)
 _sessions: dict[str, TypingAny] = {}
 _lock = threading.RLock()
 

@@ -46,12 +46,30 @@ class FileModelRegistry:
             payload["status"] = ArtifactStage(payload["status"])
             self._artifacts[payload["model_id"]] = ModelArtifact(**payload)
         self._active = dict(data.get("active", {}))
+        self._promotions = [
+            PromotionRecord(
+                promotion_id=item["promotion_id"],
+                model_id=item["model_id"],
+                from_stage=ArtifactStage(item["from_stage"]),
+                to_stage=ArtifactStage(item["to_stage"]),
+                actor=item["actor"],
+                reason=item["reason"],
+                benchmark_evidence=tuple(item.get("benchmark_evidence", ())),
+                rollback_target=item.get("rollback_target"),
+            )
+            for item in data.get("promotions", [])
+        ]
 
     def _save(self) -> None:
         payload = {
             "schema_version": "model_registry.v1",
             "production_pending": True,
             "artifacts": [{**item.__dict__, "status": item.status.value} for item in self._artifacts.values()],
+            "promotions": [
+                {**item.__dict__, "from_stage": item.from_stage.value, "to_stage": item.to_stage.value,
+                 "benchmark_evidence": list(item.benchmark_evidence)}
+                for item in self._promotions
+            ],
             "active": dict(self._active),
         }
         temporary = self.path.with_suffix(self.path.suffix + ".tmp")

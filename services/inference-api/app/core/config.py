@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     
     # Video Processing
     MAX_VIDEO_SIZE_MB: int = 100
+    MAX_IMAGE_SIZE_MB: int = 20
+    MAX_IMAGE_PIXELS: int = 25_000_000
     STREAM_TIMEOUT: int = 30
     
     class Config:
