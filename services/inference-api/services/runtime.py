@@ -13,8 +13,14 @@ def tracking_root() -> Path:
         os.environ.get("FOOTBALL_TRACKING_ROOT"),
         os.environ.get("TRACKING_ROOT"),
         "/opt/tracking",
-        str(Path(__file__).resolve().parents[3] / "packages" / "tracking"),
     ]
+    # The source tree is /app in split images and has no repository-level
+    # packages/tracking parent. Compute the development fallback lazily.
+    runtime_file = Path(__file__).resolve()
+    if len(runtime_file.parents) > 3:
+        source_fallback = runtime_file.parents[3] / "packages" / "tracking"
+        if source_fallback.is_dir():
+            candidates.append(str(source_fallback))
     for value in candidates:
         if not value:
             continue

@@ -12,15 +12,9 @@ COPY services/inference-api/services/inference_config.py /app/services/inference
 COPY services/inference-api/services/gateway.py /app/services/gateway.py
 COPY services/inference-api/services/split_client.py /app/services/split_client.py
 
-# Fail the build if the one-shot Compose initializer cannot be imported or run.
-# This checks packaging only; it deliberately does not download model weights.
-RUN python -c "import ast; from pathlib import Path; ast.parse(Path('/app/model_init.py').read_text()); import huggingface_hub, ultralytics; from services.inference_config import configured_model_ids; assert len(configured_model_ids()) == 2" \
-    && MODELS_ROOT=/tmp/model-init-check \
-       YOLO_MODELS_DIR=/tmp/model-init-check/yolo \
-       VLM_MODEL_CACHE=/tmp/model-init-check/hub \
-       FOOTBALL_TRACKING_ROOT=/tmp/model-init-check/tracking \
-       REQUIRED_YOLO_MODELS='' SKIP_VLM_DOWNLOAD=1 \
-       python /app/model_init.py
+# Validate packaging only. Model initialization runs later against the named volume;
+# image builds must not require model weights or fabricate a profile at build time.
+RUN python -c "import ast; from pathlib import Path; ast.parse(Path('/app/model_init.py').read_text()); import huggingface_hub, ultralytics; from services.inference_config import configured_model_ids; assert len(configured_model_ids()) == 2"
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
