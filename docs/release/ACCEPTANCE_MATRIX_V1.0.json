@@ -3,7 +3,8 @@
   "release_version": "1.0.0-candidate",
   "base_commit": "a542a59b44d8ad953c476b1401b5a0a9fb85ce11",
   "verdict": "BLOCKED",
-  "reason": "Production release evidence is incomplete; mandatory P1 gates remain PRODUCTION_PENDING, DATA_REQUIRED, or LICENSE_REVIEW_REQUIRED.",
+  "engineering_rc1_ready": true,
+  "reason": "Code-controlled RC1 checks are implemented, but mandatory external evidence remains PRODUCTION_PENDING, DATA_REQUIRED, HARDWARE_REQUIRED, TOOLING_REQUIRED, or LICENSE_REVIEW_REQUIRED.",
   "gates": [
     {"id": "B-01", "domain": "build", "result": "PASS", "evidence": "CI post-merge run 47197337500 compile/test/build jobs", "limitation": "CI plumbing is not production deployment evidence."},
     {"id": "B-02", "domain": "tests", "result": "PASS", "evidence": "Local 36 inference tests, 692 tracking tests, browser contract; exact run recorded in acceptance report.", "limitation": "Fixtures and unit tests do not prove real-world quality."},
