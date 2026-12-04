@@ -17,7 +17,7 @@
       "id": "B-02",
       "domain": "tests",
       "result": "PASS",
-      "evidence": "Local 36 inference tests, 692 tracking tests, browser contract; exact run recorded in acceptance report.",
+      "evidence": "Local 40 inference tests, 705 tracking tests, browser contract; exact run recorded in RC1 readiness report.",
       "limitation": "Fixtures and unit tests do not prove real-world quality."
     },
     {
