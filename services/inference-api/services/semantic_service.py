@@ -160,8 +160,11 @@ def health() -> dict[str, Any]:
 @app.get("/ready")
 def ready() -> dict[str, Any]:
     # Health probes must never evict the selected model or wait behind generation.
-    return {"status": "ready", "service": "qwen", "schema_version": SCHEMA_VERSION,
-            "model_loaded": _backend.model_loaded, "providers": _registry.health_snapshot(),
+    providers = _registry.health_snapshot()
+    model_loaded = _backend.model_loaded
+    status = "ready" if model_loaded or any(bool(row.get("healthy")) for row in providers.values() if isinstance(row, dict)) else "degraded"
+    return {"status": status, "service": "qwen", "schema_version": SCHEMA_VERSION,
+            "model_loaded": model_loaded, "providers": providers,
             "primary_provider": _policy.primary_provider, "resource_controls": {"max_vram_mb": _policy.max_vram_mb, "allow_gpu_coresidency": _policy.allow_gpu_coresidency}}
 
 

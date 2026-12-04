@@ -6,6 +6,7 @@ import io
 import os
 import time
 from starlette.concurrency import run_in_threadpool
+from collections import OrderedDict
 
 from ..models.object_detector import MilitaryObjectDetector
 from ..models.vlm_tracker import VlmRealtimeEngine, DirectCaptureManager
@@ -20,18 +21,19 @@ from ..utils.source_validation import validate_capture_source, validate_stream_s
 router = APIRouter()
 
 # Detector cache to avoid reloading models
-detector_cache: dict[str, Any] = {}
+detector_cache: OrderedDict[str, Any] = OrderedDict()
 direct_capture = DirectCaptureManager()
+MAX_VLM_SESSIONS = int(os.environ.get("MAX_VLM_SESSIONS", "8"))
 
 VLM_MODELS = {"vlm_qwen2b", "vlm_qwen4b", "vlm_yolo26", "vlm"}
 YOLO_MODELS = {"yolov8n", "yolov8s", "yolov8m", "yolov8l", "yolov8x"}
 
 
-def get_detector(model_name: str, use_gpu: bool = True, use_tensorrt: bool = False, *, source_scope: str = "video") -> Any:
+def get_detector(model_name: str, use_gpu: bool = True, use_tensorrt: bool = False, *, source_scope: str = "video", client_session_id: str | None = None) -> Any:
     normalized = (model_name or "yolov8m").strip().lower()
     if normalized in VLM_MODELS or normalized.startswith("vlm"):
         variant = "vlm_qwen4b" if "4b" in normalized else ("vlm_yolo26_only" if "yolo26" in normalized else "vlm_qwen2b")
-        cache_key = f"{source_scope}_vlm_{variant}_{use_gpu}"
+        cache_key = f"{source_scope}_vlm_{variant}_{use_gpu}_{client_session_id or 'default'}"
         if cache_key not in detector_cache:
             print(f"[API] Initializing Realtime VLM Engine: {variant} | GPU={use_gpu}")
             engine_type = SplitVlmRealtimeEngine if os.environ.get("VLM_SPLIT_SERVICES", "false").lower() in {"1", "true", "yes", "on"} else VlmRealtimeEngine
@@ -40,6 +42,12 @@ def get_detector(model_name: str, use_gpu: bool = True, use_tensorrt: bool = Fal
                 prefer_gpu=use_gpu,
                 profile_name=os.environ.get("VLM_PROFILE", "traffic_realtime.yaml"),
             )
+        detector_cache.move_to_end(cache_key)
+        while len(detector_cache) > MAX_VLM_SESSIONS:
+            _, evicted = detector_cache.popitem(last=False)
+            close = getattr(evicted, "close", None)
+            if callable(close):
+                close()
         return detector_cache[cache_key]
 
     if normalized not in YOLO_MODELS:
@@ -80,6 +88,8 @@ async def detect_objects(
     use_gpu: bool = Form(True),
     use_tensorrt: bool = Form(False),
     reset_tracker: bool = Form(False),
+    client_session_id: str | None = Form(None),
+    client_generation: int = Form(0),
 ):
     """
     Detect & track objects in uploaded frame using either VLM Realtime (F:\\Tracking:
@@ -93,12 +103,14 @@ async def detect_objects(
             max_pixels=settings.MAX_IMAGE_PIXELS,
         )
 
-        engine = get_detector(model, use_gpu, use_tensorrt)
+        engine = get_detector(model, use_gpu, use_tensorrt, client_session_id=client_session_id)
 
         if isinstance(engine, (VlmRealtimeEngine, SplitVlmRealtimeEngine)):
             if reset_tracker:
-                engine.reset()
-            vlm_result = engine.process_frame(image)
+                await run_in_threadpool(engine.reset)
+            vlm_result = await run_in_threadpool(engine.process_frame, image)
+            vlm_result["client_session_id"] = client_session_id
+            vlm_result["client_generation"] = client_generation
             detections = vlm_result["detections"]
             if return_image:
                 annotated = annotate_frame(image, detections)
