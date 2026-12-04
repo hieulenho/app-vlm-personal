@@ -58,6 +58,7 @@ $(Test-Path
 .env
 .env.*
 !.env.example
+!.env.local.example
 *.pem
 *.key
 credentials.json

@@ -1,0 +1,10 @@
+# Optional CPU-only override for config/smoke testing. It is not a realtime performance claim.
+services:
+  vlm-yolo:
+    gpus: []
+    environment:
+      VLM_YOLO_DEVICE: cpu
+  vlm-qwen:
+    gpus: []
+    environment:
+      VLM_QWEN_DEVICE: cpu

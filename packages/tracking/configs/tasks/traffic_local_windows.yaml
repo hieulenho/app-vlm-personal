@@ -1,0 +1,106 @@
+# Local Windows laptop profile: bounded realtime tracking with optional Qwen refinement.
+schema_version: '1.0'
+task:
+  id: traffic_local_windows
+  name: Local Windows realtime traffic demo
+  description: Screen-share traffic detection and session-scoped tracking with asynchronous semantic refinement.
+detector:
+  name: yolo26s_coco_traffic
+  backend: ultralytics
+  checkpoint: yolo26s.pt
+  class_ids: [0, 1, 2, 3, 5, 7]
+  tracker_class_ids: [0, 1, 2, 3, 5, 7]
+  preserve_source_classes: true
+  target_class_id: 2
+  target_class_name: vehicle
+  imgsz: 640
+  conf: 0.22
+  iou: 0.65
+  max_det: 100
+  half: true
+  preprocessing:
+    mode: auto_low_light
+    clahe_clip_limit: 2.0
+    clahe_grid_size: 8
+    low_light_threshold: 65
+tracker:
+  name: tracktrack_reid
+  config: configs/trackers/tracktrack_reid_realtime.yaml
+  stabilize_classes: true
+  class_history_frames: 30
+  class_switch_margin: 0.2
+identity:
+  reattach_window_frames: 45
+  max_center_distance: 0.18
+  min_match_score: 0.62
+  ambiguity_margin: 0.10
+  max_size_ratio: 2.5
+semantic:
+  enabled: true
+  provider: qwen
+  model_id: Qwen/Qwen3-VL-2B-Instruct
+  quantization: none
+  label_mode: closed
+  enable_fine_labels: true
+  allowed_labels: [pedestrian, bicycle, motorcycle, car, van, bus, truck, unknown]
+  label_aliases:
+    person: pedestrian
+    people: pedestrian
+    human: pedestrian
+    motorbike: motorcycle
+    automobile: car
+    auto: car
+    lorry: truck
+  fine_label_taxonomy:
+    pedestrian: [adult pedestrian, child pedestrian, road worker, traffic officer]
+    bicycle: [road bicycle, mountain bicycle, city bicycle, cargo bicycle]
+    motorcycle: [scooter, moped, sport motorcycle, cruiser motorcycle, commuter motorcycle, touring motorcycle]
+    car: [sedan, SUV, crossover, hatchback, coupe, station wagon, convertible, taxi, police car]
+    van: [minivan, passenger van, cargo van, ambulance, camper van]
+    bus: [city bus, coach, minibus, school bus, double-decker bus]
+    truck: [pickup truck, box truck, dump truck, tanker truck, tractor-trailer, flatbed truck, garbage truck, tow truck, cement mixer, fire engine]
+  fine_label_aliases:
+    saloon: sedan
+    sport utility vehicle: SUV
+    crossover SUV: crossover
+    estate: station wagon
+    MPV: minivan
+    panel van: cargo van
+    delivery van: cargo van
+    transit bus: city bus
+    coach bus: coach
+    motor scooter: scooter
+    pickup: pickup truck
+    semi truck: tractor-trailer
+    semitruck: tractor-trailer
+    articulated truck: tractor-trailer
+    tractor trailer: tractor-trailer
+    cement truck: cement mixer
+    recovery truck: tow truck
+    fire truck: fire engine
+  attributes: [color]
+  unknown_threshold: 0.75
+  fine_unknown_threshold: 0.72
+  fine_minimum_margin: 0.08
+  fine_minimum_temporal_stability: 0.6
+  event_interval_frames: 90
+  events_per_frame: 1
+  max_pending_events: 8
+  minimum_track_age_frames: 8
+  max_evidence_images: 2
+  evidence_interval_frames: 12
+  evidence_collection_delay_seconds: 0.75
+  evidence_layout: panel
+  evidence_panel_width: 512
+  evidence_panel_height: 256
+  minimum_crop_quality: 0.22
+  replacement_quality_margin: 0.07
+  semantic_timeout_seconds: 20
+  semantic_retry_limit: 2
+  semantic_retry_backoff_seconds: 30
+render:
+  show_confidence: true
+  show_trajectory: true
+  trajectory_length: 24
+  line_thickness: 2
+  font_scale: 0.55
