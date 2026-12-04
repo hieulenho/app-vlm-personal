@@ -12,6 +12,31 @@ import os
 from pathlib import Path
 import shutil
 import urllib.request
+import zipfile
+
+
+def _profile_yolo_models() -> list[str]:
+    """Resolve detector and optional ReID files from the selected task profile."""
+    profile_name = os.environ.get("VLM_PROFILE", "traffic_realtime.yaml")
+    root = Path(os.environ.get("FOOTBALL_TRACKING_ROOT", "/opt/tracking"))
+    profile_path = root / "configs" / "tasks" / profile_name
+    if not profile_path.is_file():
+        return []
+    try:
+        import yaml
+        profile = yaml.safe_load(profile_path.read_text(encoding="utf-8")) or {}
+        names = [str((profile.get("detector") or {}).get("checkpoint", "")).strip()]
+        tracker_config = (profile.get("tracker") or {}).get("config")
+        if tracker_config:
+            tracker_path = root / str(tracker_config)
+            if tracker_path.is_file():
+                tracker = yaml.safe_load(tracker_path.read_text(encoding="utf-8")) or {}
+                settings = tracker.get("tracker") or {}
+                if settings.get("with_reid") and settings.get("model"):
+                    names.append(str(settings["model"]).strip())
+        return list(dict.fromkeys(name for name in names if name))
+    except (OSError, ValueError, TypeError):
+        return []
 
 
 YOLO_DOWNLOAD_URLS = {
@@ -25,22 +50,28 @@ YOLO_DOWNLOAD_URLS = {
 
 def ensure_yolo_weights(yolo_dir: Path, tracking_dir: Path) -> None:
     yolo_dir.mkdir(parents=True, exist_ok=True)
-    required = [
-        w.strip()
-        for w in os.environ.get("REQUIRED_YOLO_MODELS", "yolo26n.pt,yolov8m.pt").split(",")
-        if w.strip()
+    configured = os.environ.get("REQUIRED_YOLO_MODELS", "yolo26n.pt,yolov8m.pt").strip()
+    required = _profile_yolo_models() if configured.casefold() == "auto" else [
+        w.strip() for w in configured.split(",") if w.strip()
     ]
+    if not required:
+        raise RuntimeError("Could not resolve YOLO checkpoints for profile; set REQUIRED_YOLO_MODELS explicitly")
     for name in required:
         target = yolo_dir / name
-        if target.is_file() and target.stat().st_size > 1024 * 100:
-            print(f"[model-init] YOLO checkpoint ready: {target}", flush=True)
+        if target.is_file() and target.stat().st_size > 1024 * 100 and zipfile.is_zipfile(target):
+            print(f"[model-init] YOLO checkpoint ready: {target.name}", flush=True)
         else:
             url = YOLO_DOWNLOAD_URLS.get(name)
             if url:
                 print(f"[model-init] Downloading {name} -> {target} ...", flush=True)
                 tmp = target.with_suffix(".part")
-                urllib.request.urlretrieve(url, tmp)
-                tmp.replace(target)
+                try:
+                    urllib.request.urlretrieve(url, tmp)
+                    if tmp.stat().st_size <= 1024 * 100 or not zipfile.is_zipfile(tmp):
+                        raise RuntimeError(f"Downloaded checkpoint is incomplete or invalid: {name}")
+                    tmp.replace(target)
+                finally:
+                    tmp.unlink(missing_ok=True)
                 print(f"[model-init] Downloaded {name} ({target.stat().st_size // (1024*1024)} MB)", flush=True)
             else:
                 from ultralytics import YOLO

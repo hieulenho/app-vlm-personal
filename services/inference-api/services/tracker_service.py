@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import threading
+import time
 from dataclasses import replace
 from typing import Any, Any as TypingAny
 
@@ -15,13 +17,16 @@ from .internal_auth import InternalAuthMiddleware
 app = FastAPI(title="VLM tracker", version="1.0")
 app.add_middleware(InternalAuthMiddleware)
 _sessions: dict[str, TypingAny] = {}
+_session_last_access: dict[str, float] = {}
 _lock = threading.RLock()
+_MAX_SESSIONS = int(os.environ.get("VLM_TRACKER_MAX_SESSIONS", "32"))
+_SESSION_TTL = float(os.environ.get("VLM_TRACKER_SESSION_TTL_SECONDS", "1800"))
 
 
 class TrackerSession:
     def __init__(self, session_id: str = "default") -> None:
         self.session_id = str(session_id)
-        _, self.config, _ = build_tracking_config()
+        task, self.config, _ = build_tracking_config()
         from football_tracking.tracking.class_stabilizer import TrackClassStabilizer
         from football_tracking.tracking.identity_resolver import IdentityResolver
         from football_tracking.tracking.tracker_factory import create_tracker
@@ -39,13 +44,14 @@ class TrackerSession:
             if self.config.stabilize_classes
             else None
         )
+        identity = getattr(task, "identity", {}) or {}
         self.identity_resolver = IdentityResolver(
             session_id=self.session_id,
-            reattach_window_frames=60,
-            max_center_distance=0.20,
-            min_match_score=0.78,
-            ambiguity_margin=0.10,
-            max_size_ratio=2.0,
+            reattach_window_frames=int(identity.get("reattach_window_frames", 60)),
+            max_center_distance=float(identity.get("max_center_distance", 0.20)),
+            min_match_score=float(identity.get("min_match_score", 0.78)),
+            ambiguity_margin=float(identity.get("ambiguity_margin", 0.10)),
+            max_size_ratio=float(identity.get("max_size_ratio", 2.0)),
         )
         self.last_frame = 0
         self.shot_index = 0
@@ -151,9 +157,19 @@ class TrackerSession:
 
 
 def _session(session_id: str) -> TrackerSession:
+    now = time.monotonic()
     with _lock:
+        for stale_id, last_access in list(_session_last_access.items()):
+            if now - last_access > _SESSION_TTL:
+                _sessions.pop(stale_id, None)
+                _session_last_access.pop(stale_id, None)
         if session_id not in _sessions:
+            if len(_sessions) >= _MAX_SESSIONS:
+                oldest = min(_session_last_access, key=_session_last_access.get)
+                _sessions.pop(oldest, None)
+                _session_last_access.pop(oldest, None)
             _sessions[session_id] = TrackerSession(session_id=session_id)
+        _session_last_access[session_id] = now
         return _sessions[session_id]
 
 
@@ -164,13 +180,27 @@ def health() -> dict[str, Any]:
 
 @app.get("/ready")
 def ready() -> dict[str, Any]:
-    return {"status": "ready", "service": "tracking", "schema_version": SCHEMA_VERSION}
+    try:
+        _, config, root = build_tracking_config()
+        checkpoint = root / str(config.tracker_config)
+        if not checkpoint.is_file():
+            raise RuntimeError("tracker configuration is unavailable")
+        return {"status": "ready", "service": "tracking", "schema_version": SCHEMA_VERSION,
+                "sessions": len(_sessions), "reid": bool(getattr(config, "tracker_name", ""))}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="tracker runtime unavailable") from exc
 
 
 @app.post("/v1/reset")
 def reset(payload: dict[str, Any] | None = None) -> dict[str, Any]:
-    session_id = str((payload or {}).get("session_id", "default"))
-    _session(session_id).reset()
+    body = payload or {}
+    session_id = str(body.get("session_id", "default"))
+    if body.get("delete"):
+        with _lock:
+            _sessions.pop(session_id, None)
+            _session_last_access.pop(session_id, None)
+    else:
+        _session(session_id).reset()
     return {"success": True, "session_id": session_id, "schema_version": SCHEMA_VERSION}
 
 

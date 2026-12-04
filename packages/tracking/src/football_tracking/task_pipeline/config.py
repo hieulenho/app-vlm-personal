@@ -28,6 +28,10 @@ _TRACKERS = {
 }
 _PREPROCESSING_MODES = {"none", "auto_low_light", "clahe"}
 _REALTIME_QWEN_MODEL_ID = "Qwen/Qwen3-VL-4B-Instruct"
+_REALTIME_QWEN_PROFILES = {
+    "Qwen/Qwen3-VL-4B-Instruct": "8bit",
+    "Qwen/Qwen3-VL-2B-Instruct": "none",
+}
 
 
 def _mapping(value: Any, name: str) -> dict[str, Any]:
@@ -573,18 +577,22 @@ def load_task_pipeline_config(path: str | Path) -> TaskPipelineConfig:
         raise TaskPipelineConfigError(
             "The main realtime pipeline supports one semantic provider: qwen."
         )
-    if semantic_enabled and quantization != "8bit":
+    if semantic_enabled and quantization not in {"8bit", "none"}:
         raise TaskPipelineConfigError(
-            "The supported realtime Qwen profile is fixed to 8bit quantization."
+            "The realtime Qwen profile supports only 8bit or none quantization."
         )
     model_id = _non_empty_string(
         semantic_raw.get("model_id", _REALTIME_QWEN_MODEL_ID),
         "semantic.model_id",
     )
-    if semantic_enabled and model_id != _REALTIME_QWEN_MODEL_ID:
+    if semantic_enabled and model_id not in _REALTIME_QWEN_PROFILES:
         raise TaskPipelineConfigError(
-            "The supported realtime semantic model is fixed to "
-            f"{_REALTIME_QWEN_MODEL_ID}."
+            "The supported realtime semantic model is fixed to one of: "
+            f"{', '.join(sorted(_REALTIME_QWEN_PROFILES))}."
+        )
+    if semantic_enabled and _REALTIME_QWEN_PROFILES[model_id] != quantization:
+        raise TaskPipelineConfigError(
+            f"Model {model_id} requires quantization {_REALTIME_QWEN_PROFILES[model_id]}."
         )
     semantic = SemanticTaskConfig(
         enabled=semantic_enabled,
