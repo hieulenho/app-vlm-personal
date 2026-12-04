@@ -25,13 +25,13 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
 class ApiKeyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         expected = os.environ.get("VLM_API_KEY")
-        mode = os.environ.get("VLM_AUTH_MODE", "off").lower()
-        public = request.url.path.endswith("/health") or request.url.path.endswith("/ready") or request.url.path == "/"
-        if mode == "required" and not public:
+        mode = os.environ.get("VLM_AUTH_MODE", "off").lower().strip()
+        public = request.url.path in {"/", "/api/v1/health", "/api/v1/ready"}
+        if mode not in {"", "off", "disabled"} and not public:
             if not expected:
                 return JSONResponse({"error_code": "UNAUTHORIZED", "message": "Authentication is not configured"}, status_code=503)
             supplied = request.headers.get("Authorization", "")
-            token = supplied.removeprefix("Bearer ").strip()
-            if not token or not hmac.compare_digest(token, expected):
+            scheme, _, token = supplied.partition(" ")
+            if scheme.lower() != "bearer" or not token.strip() or not hmac.compare_digest(token.strip(), expected):
                 return JSONResponse({"error_code": "UNAUTHORIZED", "message": "Authentication required"}, status_code=401)
         return await call_next(request)

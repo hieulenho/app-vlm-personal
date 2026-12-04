@@ -5,7 +5,7 @@ import io
 from typing import Optional
 
 
-def read_image_from_bytes(image_bytes: bytes) -> np.ndarray:
+def read_image_from_bytes(image_bytes: bytes, *, max_bytes: int | None = None, max_pixels: int | None = None) -> np.ndarray:
     """
     Read image from bytes
     
@@ -15,12 +15,15 @@ def read_image_from_bytes(image_bytes: bytes) -> np.ndarray:
     Returns:
         Image as numpy array (BGR format)
     """
+    if max_bytes is not None and len(image_bytes) > max_bytes:
+        raise ValueError("image exceeds configured size limit")
     nparr = np.frombuffer(image_bytes, np.uint8)
     image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
     
     if image is None:
         raise ValueError("Could not decode image")
-    
+    if max_pixels is not None and image.shape[0] * image.shape[1] > max_pixels:
+        raise ValueError("image dimensions exceed configured pixel limit")
     return image
 
 

@@ -34,6 +34,12 @@ def _build_parser() -> argparse.ArgumentParser:
     decision_benchmark.add_argument("--overwrite", action="store_true")
     learning_benchmark = commands.add_parser("run-learning-benchmark", help="Run the offline learning benchmark.")
     learning_benchmark.add_argument("--config", type=Path, required=True)
+    release_manifest = commands.add_parser(
+        "validate-release-manifest", help="Validate immutable release evidence.",
+    )
+    release_manifest.add_argument("--manifest", type=Path, required=True)
+    release_manifest.add_argument("--strict", action="store_true")
+    release_manifest.add_argument("--expected-commit")
     for name, help_text in {
         "track-video": "Track a video using an explicit tracking config.",
         "cache-detections": "Create shared detections for tracker comparisons.",
@@ -97,6 +103,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = run_learning_benchmark(args.config)
             print(json.dumps(result, indent=2, sort_keys=True))
             return {"PASS": 0, "DATA_REQUIRED": 3, "TRAINING_BACKEND_PENDING": 3, "FAIL": 1}.get(result["status"], 2)
+        if args.command == "validate-release-manifest":
+            from football_tracking.release.manifest import load_manifest, validate_manifest
+
+            result = validate_manifest(
+                load_manifest(args.manifest),
+                strict=args.strict,
+                expected_commit=args.expected_commit,
+            )
+            print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+            if result.status == "PASS":
+                return 0
+            if result.status == "PRODUCTION_PENDING":
+                return 3
+            return 1
         if args.command == "validate-dataset":
             from football_tracking.data.benchmark_dataset import DatasetManifest, validate_dataset_manifest
             from football_tracking.data.taxonomy import VehicleTaxonomy

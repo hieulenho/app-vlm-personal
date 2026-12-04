@@ -52,7 +52,7 @@ def post_json(url: str, payload: dict[str, Any], timeout: float = 30.0, headers:
     except HTTPError as exc:
         raise _http_error(url, exc) from exc
     except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-        raise SplitServiceError(f"Split service request failed at {url}: {exc}") from exc
+        raise SplitServiceError(f"Split service request failed at {url}: upstream unavailable") from exc
     if not isinstance(result, dict):
         raise SplitServiceError(f"Split service returned a non-object response: {url}")
     return result
@@ -65,12 +65,12 @@ def get_json(url: str, timeout: float = 5.0, headers: dict[str, str] | None = No
         request_headers_value["X-Internal-Token"] = token
     request = Request(url, headers=request_headers_value, method="GET")
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with _post_opener.open(request, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         raise _http_error(url, exc) from exc
     except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-        raise SplitServiceError(f"Split service request failed at {url}: {exc}") from exc
+        raise SplitServiceError(f"Split service request failed at {url}: upstream unavailable") from exc
     if not isinstance(result, dict):
         raise SplitServiceError(f"Split service returned a non-object response: {url}")
     return result
