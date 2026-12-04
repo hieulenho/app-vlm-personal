@@ -6,18 +6,160 @@
   "engineering_rc1_ready": true,
   "reason": "Code-controlled RC1 checks are implemented, but mandatory external evidence remains PRODUCTION_PENDING, DATA_REQUIRED, HARDWARE_REQUIRED, TOOLING_REQUIRED, or LICENSE_REVIEW_REQUIRED.",
   "gates": [
-    {"id": "B-01", "domain": "build", "result": "PASS", "evidence": "CI post-merge run 47197337500 compile/test/build jobs", "limitation": "CI plumbing is not production deployment evidence."},
-    {"id": "B-02", "domain": "tests", "result": "PASS", "evidence": "Local 36 inference tests, 692 tracking tests, browser contract; exact run recorded in acceptance report.", "limitation": "Fixtures and unit tests do not prove real-world quality."},
-    {"id": "D-01", "domain": "detection", "result": "DATA_REQUIRED", "evidence": "No reviewed multi-sequence production dataset/model hash artifact.", "limitation": "Historical one-sequence report is research-only."},
-    {"id": "T-01", "domain": "tracking", "result": "DATA_REQUIRED", "evidence": "No official multi-sequence GT and human IDSW agreement package.", "limitation": "HOTA/IDF1 historical scope is narrow."},
-    {"id": "S-01", "domain": "semantic", "result": "DATA_REQUIRED", "evidence": "No reviewed subtype/color/unknown/calibration GT.", "limitation": "Existing parent result covers only 8 scored tracks."},
-    {"id": "M-01", "domain": "memory-rag", "result": "DATA_REQUIRED", "evidence": "Real retrieval corpus/embedding manifest absent; template intentionally returns exit 3.", "limitation": "Fixture benchmark is plumbing-only."},
-    {"id": "A-01", "domain": "decision", "result": "DATA_REQUIRED", "evidence": "Reviewed decision GT/calibration absent.", "limitation": "Rule fixture is not production accuracy."},
-    {"id": "R-01", "domain": "realtime", "result": "DATA_REQUIRED", "evidence": "Target hardware/soak/OOM/concurrency evidence absent.", "limitation": "Historical RTX run is not a release envelope."},
-    {"id": "SEC-01", "domain": "security", "result": "PRODUCTION_PENDING", "evidence": "Policies/runbooks exist; end-to-end deployment evidence absent.", "limitation": "Legacy .NET/media and release controls remain debt."},
-    {"id": "SEC-02", "domain": "license", "result": "LICENSE_REVIEW_REQUIRED", "evidence": "Release-specific approvals/SBOM absent.", "limitation": "Model/dependency redistribution not approved."},
-    {"id": "REL-01", "domain": "release", "result": "PRODUCTION_PENDING", "evidence": "RELEASE_MANIFEST.json has null image/model/dependency/config hashes.", "limitation": "Compose defaults include mutable latest."},
-    {"id": "REL-02", "domain": "restore-rollback", "result": "PRODUCTION_PENDING", "evidence": "No clean restore, canary, or immutable rollback rehearsal artifact.", "limitation": "Runbooks are policy-only."}
+    {
+      "id": "B-01",
+      "domain": "build",
+      "result": "PASS",
+      "evidence": "CI post-merge run 47197337500 compile/test/build jobs",
+      "limitation": "CI plumbing is not production deployment evidence."
+    },
+    {
+      "id": "B-02",
+      "domain": "tests",
+      "result": "PASS",
+      "evidence": "Local 36 inference tests, 692 tracking tests, browser contract; exact run recorded in acceptance report.",
+      "limitation": "Fixtures and unit tests do not prove real-world quality."
+    },
+    {
+      "id": "B-03",
+      "domain": "tests",
+      "result": "PASS",
+      "evidence": "CI inference job; unittest discover",
+      "limitation": "No live external services."
+    },
+    {
+      "id": "B-04",
+      "domain": "browser",
+      "result": "PASS",
+      "evidence": "CI Node browser job",
+      "limitation": "No full browser/device soak."
+    },
+    {
+      "id": "B-05",
+      "domain": "build",
+      "result": "PASS",
+      "evidence": "CI .NET release build",
+      "limitation": "No .NET API integration test project."
+    },
+    {
+      "id": "B-06",
+      "domain": "build",
+      "result": "PASS",
+      "evidence": "CI compose validation",
+      "limitation": "Other profiles and immutable release config require tooling."
+    },
+    {
+      "id": "D-01",
+      "domain": "detection",
+      "result": "DATA_REQUIRED",
+      "evidence": "No reviewed multi-sequence production dataset/model hash artifact.",
+      "limitation": "Historical one-sequence report is research-only."
+    },
+    {
+      "id": "T-01",
+      "domain": "tracking",
+      "result": "DATA_REQUIRED",
+      "evidence": "No official multi-sequence GT and human IDSW agreement package.",
+      "limitation": "HOTA/IDF1 historical scope is narrow."
+    },
+    {
+      "id": "S-01",
+      "domain": "semantic",
+      "result": "DATA_REQUIRED",
+      "evidence": "No reviewed subtype/color/unknown/calibration GT.",
+      "limitation": "Existing parent result covers only 8 scored tracks."
+    },
+    {
+      "id": "S-02",
+      "domain": "semantic",
+      "result": "DATA_REQUIRED",
+      "evidence": "Reviewed subtype/color/unknown/calibration labels absent",
+      "limitation": "No representative GT."
+    },
+    {
+      "id": "E-01",
+      "domain": "evidence",
+      "result": "DATA_REQUIRED",
+      "evidence": "Multi-sequence evidence quality report absent",
+      "limitation": "Fixture selector tests are not production evidence."
+    },
+    {
+      "id": "H-01",
+      "domain": "hybrid",
+      "result": "LICENSE_REVIEW_REQUIRED",
+      "evidence": "Provider ablation and license approval absent",
+      "limitation": "LocateAnything/model terms remain under review."
+    },
+    {
+      "id": "M-01",
+      "domain": "memory-rag",
+      "result": "DATA_REQUIRED",
+      "evidence": "Real retrieval corpus/embedding manifest absent; template intentionally returns exit 3.",
+      "limitation": "Fixture benchmark is plumbing-only."
+    },
+    {
+      "id": "A-01",
+      "domain": "decision",
+      "result": "DATA_REQUIRED",
+      "evidence": "Reviewed decision GT/calibration absent.",
+      "limitation": "Rule fixture is not production accuracy."
+    },
+    {
+      "id": "R-01",
+      "domain": "realtime",
+      "result": "DATA_REQUIRED",
+      "evidence": "Target hardware/soak/OOM/concurrency evidence absent.",
+      "limitation": "Historical RTX run is not a release envelope."
+    },
+    {
+      "id": "R-02",
+      "domain": "realtime",
+      "result": "PRODUCTION_PENDING",
+      "evidence": "Repeated soak/restart/reconnect artifact absent",
+      "limitation": "No accepted soak artifact."
+    },
+    {
+      "id": "R-03",
+      "domain": "restore-rollback",
+      "result": "PRODUCTION_PENDING",
+      "evidence": "External clean restore artifact absent",
+      "limitation": "No configured production stores."
+    },
+    {
+      "id": "R-04",
+      "domain": "restore-rollback",
+      "result": "PRODUCTION_PENDING",
+      "evidence": "Immutable staging canary artifact absent",
+      "limitation": "No immutable release target."
+    },
+    {
+      "id": "SEC-01",
+      "domain": "security",
+      "result": "PRODUCTION_PENDING",
+      "evidence": "Policies/runbooks exist; end-to-end deployment evidence absent.",
+      "limitation": "Legacy .NET/media and release controls remain debt."
+    },
+    {
+      "id": "SEC-02",
+      "domain": "license",
+      "result": "LICENSE_REVIEW_REQUIRED",
+      "evidence": "Release-specific approvals/SBOM absent.",
+      "limitation": "Model/dependency redistribution not approved."
+    },
+    {
+      "id": "REL-01",
+      "domain": "release",
+      "result": "PRODUCTION_PENDING",
+      "evidence": "RELEASE_MANIFEST.json has null image/model/dependency/config hashes.",
+      "limitation": "Compose defaults include mutable latest."
+    },
+    {
+      "id": "REL-02",
+      "domain": "restore-rollback",
+      "result": "PRODUCTION_PENDING",
+      "evidence": "No clean restore, canary, or immutable rollback rehearsal artifact.",
+      "limitation": "Runbooks are policy-only."
+    }
   ],
   "tag_created": false,
   "production_release_created": false
