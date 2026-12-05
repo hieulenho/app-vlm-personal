@@ -51,6 +51,9 @@ YOLO_DOWNLOAD_URLS = {
 def ensure_yolo_weights(yolo_dir: Path, tracking_dir: Path) -> None:
     yolo_dir.mkdir(parents=True, exist_ok=True)
     configured = os.environ.get("REQUIRED_YOLO_MODELS", "yolo26n.pt,yolov8m.pt").strip()
+    if not configured:
+        print("[model-init] REQUIRED_YOLO_MODELS is empty -> skipping YOLO initialization.", flush=True)
+        return
     required = _profile_yolo_models() if configured.casefold() == "auto" else [
         w.strip() for w in configured.split(",") if w.strip()
     ]
