@@ -1,7 +1,12 @@
 name: app-vlm-local
 
+networks:
+  local-demo:
+    name: app-vlm-local-network
+
 services:
   vlm-model-init:
+    networks: [local-demo]
     build:
       context: ..
       dockerfile: services/inference-api/Dockerfile.split-base
@@ -47,6 +52,7 @@ services:
     volumes:
       - vlm-local-yolo:/models/yolo:ro
     restart: unless-stopped
+    networks: [local-demo]
 
   vlm-tracking:
     build:
@@ -69,6 +75,7 @@ services:
       - vlm-local-yolo:/models/yolo:ro
       - vlm-local-tracking-runtime:/app/data
     restart: unless-stopped
+    networks: [local-demo]
 
   vlm-model-init-qwen:
     profiles: [qwen]
@@ -113,6 +120,7 @@ services:
       - vlm-local-hub:/models/hub:ro
       - vlm-local-qwen-runtime:/app/data
     restart: unless-stopped
+    networks: [local-demo]
 
   vlm-inference-api:
     build:
@@ -148,6 +156,7 @@ services:
     volumes:
       - vlm-local-gateway-runtime:/app/data
     restart: unless-stopped
+    networks: [local-demo]
 
   vlm-web:
     build:
@@ -162,6 +171,7 @@ services:
     ports:
       - "127.0.0.1:${WEB_PORT:-18080}:80"
     restart: unless-stopped
+    networks: [local-demo]
 
 volumes:
   vlm-local-yolo:
