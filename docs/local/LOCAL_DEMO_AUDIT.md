@@ -1,7 +1,7 @@
 # Local Windows Realtime Demo Audit
 
-**Audit baseline:** `origin/main` at `0093c2ec8d2de129090f10d3a7b2932d3f6fdfb7`  
-**Branch:** `local/realtime-demo-windows`  
+**Audit baseline:** `origin/main` at `0093c2ec8d2de129090f10d3a7b2932d3f6fdfb7`
+**Branch:** `local/realtime-demo-windows`
 **Date:** 2026-12-04
 
 ## Current compose entry points
