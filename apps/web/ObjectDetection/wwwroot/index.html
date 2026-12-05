@@ -309,7 +309,7 @@
                 const video = document.getElementById(videoId);
                 if (!video) throw new Error('Video element not found');
                 if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('Trình duyệt không hỗ trợ chia sẻ màn hình.');
-                window.stopCamera(videoId);
+                await window.stopCamera(videoId);
                 const stream = await navigator.mediaDevices.getDisplayMedia({
                     video: { displaySurface: 'monitor', frameRate: { ideal: 30, max: 60 } },
                     audio: false,
