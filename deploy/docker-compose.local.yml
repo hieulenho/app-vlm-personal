@@ -79,6 +79,7 @@ services:
 
   vlm-model-init-qwen:
     profiles: [qwen]
+    networks: [local-demo]
     image: app-vlm-local/split-base:local
     entrypoint: ["python", "/app/model_init.py"]
     environment:
