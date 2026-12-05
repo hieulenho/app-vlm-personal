@@ -491,6 +491,7 @@
             let isFirstFrame = true;
             let frameLoopActive = true;
             let lastFrameAt = performance.now();
+            const generation = window.videoDetectionGeneration = (window.videoDetectionGeneration || 0) + 1;
             const clientSessionId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random();
             const clientGeneration = generation;
             let processedFrames = 0;
@@ -499,7 +500,6 @@
             const jpegQuality = latencyMode === 'low' ? 0.68 : latencyMode === 'quality' ? 0.85 : 0.75;
             const controller = new AbortController();
             window.activeDetectionAbort = controller;
-            const generation = window.videoDetectionGeneration = (window.videoDetectionGeneration || 0) + 1;
 
             const runFrame = async () => {
                 if (!frameLoopActive || generation !== window.videoDetectionGeneration || video.paused || video.ended || !video.videoWidth) {
