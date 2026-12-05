@@ -45,13 +45,18 @@ class TrackerSession:
             else None
         )
         identity = getattr(task, "identity", {}) or {}
+        read_identity = (
+            lambda name, default: identity.get(name, default)
+            if isinstance(identity, dict)
+            else getattr(identity, name, default)
+        )
         self.identity_resolver = IdentityResolver(
             session_id=self.session_id,
-            reattach_window_frames=int(identity.get("reattach_window_frames", 60)),
-            max_center_distance=float(identity.get("max_center_distance", 0.20)),
-            min_match_score=float(identity.get("min_match_score", 0.78)),
-            ambiguity_margin=float(identity.get("ambiguity_margin", 0.10)),
-            max_size_ratio=float(identity.get("max_size_ratio", 2.0)),
+            reattach_window_frames=int(read_identity("reattach_window_frames", 60)),
+            max_center_distance=float(read_identity("max_center_distance", 0.20)),
+            min_match_score=float(read_identity("min_match_score", 0.78)),
+            ambiguity_margin=float(read_identity("ambiguity_margin", 0.10)),
+            max_size_ratio=float(read_identity("max_size_ratio", 2.0)),
         )
         self.last_frame = 0
         self.shot_index = 0

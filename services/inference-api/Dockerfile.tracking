@@ -2,6 +2,10 @@
 ARG BASE_IMAGE=hieulenho/app-vlm-split-base:latest
 FROM ${BASE_IMAGE}
 
+# Overlay the split tracker runtime so local fixes are not hidden by a stale base image.
+COPY services/inference-api/services/tracker_service.py /app/services/tracker_service.py
+COPY services/inference-api/services/runtime.py /app/services/runtime.py
+
 EXPOSE 8002
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8002/ready', timeout=5)" || exit 1

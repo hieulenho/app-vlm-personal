@@ -147,9 +147,14 @@ class SplitVlmRealtimeEngine:
         candidates = [
             Path(os.environ.get("FOOTBALL_TRACKING_ROOT", "")) / "configs" / "tasks" / self.profile_name,
             Path("/opt/tracking/configs/tasks") / self.profile_name,
-            Path(__file__).resolve().parents[3] / "packages" / "tracking" / "configs" / "tasks" / self.profile_name,
-            Path(__file__).resolve().parents[3] / "packages" / "tracking" / "configs" / "tasks" / self.profile_name,
         ]
+        # The source-tree fallback is not present in split containers, where this
+        # module resolves under /app/services and has fewer than four parents.
+        runtime_file = Path(__file__).resolve()
+        if len(runtime_file.parents) > 3:
+            candidates.append(
+                runtime_file.parents[3] / "packages" / "tracking" / "configs" / "tasks" / self.profile_name
+            )
         for path in candidates:
             if path.is_file():
                 raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -353,18 +358,24 @@ class SplitVlmRealtimeEngine:
         encoded = encode_frame(image)
         encode_ms = (perf_counter() - encode_started) * 1000
         detect_started = perf_counter()
-        detection_payload = post_json(
-            f"{self.detector_url}/v1/detect",
-            {"schema_version": SCHEMA_VERSION, "session_id": session, "frame_id": frame_id, "image": encoded},
-            float(os.environ.get("SPLIT_DETECTOR_TIMEOUT", "30")),
-        )
+        try:
+            detection_payload = post_json(
+                f"{self.detector_url}/v1/detect",
+                {"schema_version": SCHEMA_VERSION, "session_id": session, "frame_id": frame_id, "image": encoded},
+                float(os.environ.get("SPLIT_DETECTOR_TIMEOUT", "30")),
+            )
+        except Exception as exc:
+            raise RuntimeError(f"detector stage failed: {exc}") from exc
         detect_ms = (perf_counter() - detect_started) * 1000
         track_started = perf_counter()
-        tracking_payload = post_json(
-            f"{self.tracker_url}/v1/track",
-            {"schema_version": SCHEMA_VERSION, "session_id": session, "frame_id": frame_id, "image": encoded, "detections": detection_payload.get("detections", [])},
-            float(os.environ.get("SPLIT_TRACKER_TIMEOUT", "10")),
-        )
+        try:
+            tracking_payload = post_json(
+                f"{self.tracker_url}/v1/track",
+                {"schema_version": SCHEMA_VERSION, "session_id": session, "frame_id": frame_id, "image": encoded, "detections": detection_payload.get("detections", [])},
+                float(os.environ.get("SPLIT_TRACKER_TIMEOUT", "10")),
+            )
+        except Exception as exc:
+            raise RuntimeError(f"tracker stage failed: {exc}") from exc
         track_ms = (perf_counter() - track_started) * 1000
         tracks = tracking_payload.get("tracks", [])
         rows: list[dict[str, Any]] = []
