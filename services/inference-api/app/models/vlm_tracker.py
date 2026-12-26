@@ -74,7 +74,7 @@ def _ensure_tracking_imports() -> Path:
     return root
 
 
-# Mapping traffic & military base classes to Vietnamese display names for the right-hand panel
+# Mapping base classes to Vietnamese display names for the right-hand panel
 VIETNAMESE_BASE_NAMES: Dict[str, str] = {
     "car": "Ô tô con",
     "van": "Xe van / khách nhỏ",
@@ -84,10 +84,9 @@ VIETNAMESE_BASE_NAMES: Dict[str, str] = {
     "bicycle": "Xe đạp",
     "pedestrian": "Người đi bộ",
     "person": "Người đi bộ",
-    "airplane": "Máy bay quân sự",
-    "aircraft": "Máy bay quân sự",
-    "boat": "Tàu chiến / tàu thủy",
-    "warship": "Tàu chiến",
+    "airplane": "Máy bay",
+    "aircraft": "Máy bay",
+    "boat": "Tàu thuyền",
 }
 
 VIETNAMESE_SUBTYPE_NAMES: Dict[str, str] = {

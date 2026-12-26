@@ -2,6 +2,18 @@
 ARG BASE_IMAGE=hieulenho/app-vlm-split-base:latest
 FROM ${BASE_IMAGE}
 
+# Keep each independently deployed service self-contained: the published base
+# may not include the ASGI runtime or the application dependencies.
+RUN python -m pip install --no-cache-dir "uvicorn[standard]>=0.24.0" "fastapi>=0.110" "pydantic>=2.0"
+
+WORKDIR /app
+ENV PYTHONPATH=/app:/opt/tracking/src
+COPY services/inference-api/services/ /app/services/
+COPY packages/tracking/src/ /opt/tracking/src/
+COPY packages/tracking/configs/ /opt/tracking/configs/
+
+RUN python -c "import services.detector_service"
+
 EXPOSE 8001
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s \
   CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/ready', timeout=10)" || exit 1

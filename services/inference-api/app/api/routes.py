@@ -8,7 +8,7 @@ import time
 from starlette.concurrency import run_in_threadpool
 from collections import OrderedDict
 
-from ..models.object_detector import MilitaryObjectDetector
+from ..models.object_detector import YoloObjectDetector
 from ..models.vlm_tracker import VlmRealtimeEngine, DirectCaptureManager
 from ..utils.image_utils import (
     read_image_from_bytes, encode_image_to_bytes, resize_image
@@ -59,7 +59,7 @@ def get_detector(model_name: str, use_gpu: bool = True, use_tensorrt: bool = Fal
             detector_cache[cache_key] = SplitYoloDetector(normalized, use_gpu, use_tensorrt)
         else:
             print(f"[API] Loading YOLO model into cache: {normalized}.pt | GPU={use_gpu} | TRT={use_tensorrt}")
-            detector_cache[cache_key] = MilitaryObjectDetector(
+            detector_cache[cache_key] = YoloObjectDetector(
                 model_path=f"{normalized}.pt",
                 confidence=settings.YOLO_CONFIDENCE,
                 target_classes=settings.TARGET_CLASSES,

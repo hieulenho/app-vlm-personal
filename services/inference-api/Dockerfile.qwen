@@ -2,10 +2,17 @@
 ARG BASE_IMAGE=hieulenho/app-vlm-split-base:latest
 FROM ${BASE_IMAGE}
 
-COPY services/inference-api/services/inference_config.py /app/services/inference_config.py
-COPY services/inference-api/services/qwen_backend.py /app/services/qwen_backend.py
-COPY services/inference-api/services/semantic_service.py /app/services/semantic_service.py
+# Keep the semantic service self-contained when the published base omits ASGI dependencies.
+RUN python -m pip install --no-cache-dir "uvicorn[standard]>=0.24.0" "fastapi>=0.110" "pydantic>=2.0" "pydantic-settings>=2.0"
+
+WORKDIR /app
+ENV PYTHONPATH=/app:/opt/tracking/src
+COPY packages/tracking/src/ /opt/tracking/src/
+COPY packages/tracking/configs/ /opt/tracking/configs/
+COPY services/inference-api/services/ /app/services/
 COPY services/inference-api/integration/compact_labels.py /app/integration/compact_labels.py
+
+RUN python -c "import services.semantic_service"
 
 EXPOSE 8003
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s \

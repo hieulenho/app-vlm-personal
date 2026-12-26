@@ -2,19 +2,28 @@
 ARG BASE_IMAGE=hieulenho/app-vlm-split-base:latest
 FROM ${BASE_IMAGE}
 
-COPY services/inference-api/app/api/routes.py /app/app/api/routes.py
-COPY services/inference-api/app/models/vlm_tracker.py /app/app/models/vlm_tracker.py
+# Keep the gateway self-contained when the published base omits its ASGI launcher.
+RUN python -m pip install --no-cache-dir "uvicorn[standard]>=0.24.0" "fastapi>=0.110" "pydantic>=2.0" "pydantic-settings>=2.0" "python-multipart>=0.0.6"
+
+WORKDIR /app
+ENV PYTHONPATH=/app:/opt/tracking/src
+
+# The published base is not required to contain the application package. Copy
+# the complete local API and split-service modules so app.main is importable.
+COPY services/inference-api/app/ /app/app/
+COPY services/inference-api/services/ /app/services/
+COPY services/inference-api/integration/ /app/integration/
+COPY packages/tracking/src/ /opt/tracking/src/
+COPY packages/tracking/configs/ /opt/tracking/configs/
 
 # model-init uses the gateway image to prepare external model volumes.
 COPY services/inference-api/model_init.py /app/model_init.py
-COPY services/inference-api/services/inference_config.py /app/services/inference_config.py
-# Keep the gateway hotfix independent from the previously published base image.
-COPY services/inference-api/services/gateway.py /app/services/gateway.py
-COPY services/inference-api/services/split_client.py /app/services/split_client.py
 
 # Validate packaging only. Model initialization runs later against the named volume;
 # image builds must not require model weights or fabricate a profile at build time.
 RUN python -c "import ast; from pathlib import Path; ast.parse(Path('/app/model_init.py').read_text()); import huggingface_hub, ultralytics; from services.inference_config import configured_model_ids; assert len(configured_model_ids()) == 2"
+
+RUN python -c "import app.main"
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \

@@ -44,10 +44,10 @@ builder.Services.AddSwaggerGen();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
-    builder.Services.AddDbContext<ObjectDetectContext>(options =>
-    {
-        options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
-    });
+    var serverVersion = builder.Configuration["LocalPersistence:MySqlVersion"] is { Length: > 0 } version
+        ? new MySqlServerVersion(Version.Parse(version))
+        : ServerVersion.AutoDetect(connectionString);
+    builder.Services.AddDbContext<ObjectDetectContext>(options => options.UseMySql(connectionString, serverVersion));
 }
 else
 {
@@ -105,6 +105,24 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapGet("/health/ready", async (HttpContext http, ILogger<Program> logger) =>
+{
+    try
+    {
+        var db = http.RequestServices.GetRequiredService<ObjectDetectContext>();
+        await db.DoiTuongs.AsNoTracking().Select(item => item.IdDoiTuong)
+            .FirstOrDefaultAsync(http.RequestAborted);
+        var minio = http.RequestServices.GetRequiredService<IMinioService>();
+        await minio.CheckConnectionAsync(Configuration["Minio:BucketName"] ?? "files", http.RequestAborted);
+        return Results.Ok(new { status = "ready" });
+    }
+    catch (Exception ex) when (!http.RequestAborted.IsCancellationRequested)
+    {
+        logger.LogWarning(ex, "Object storage or database is not ready");
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+});
 
 
 app.Run();

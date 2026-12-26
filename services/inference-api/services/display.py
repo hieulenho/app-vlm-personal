@@ -11,8 +11,8 @@ import numpy as np
 VIETNAMESE_BASE_NAMES = {
     "car": "Ô tô con", "van": "Xe van / khách nhỏ", "truck": "Xe tải",
     "bus": "Xe buýt / khách", "motorcycle": "Xe máy / mô tô", "bicycle": "Xe đạp",
-    "pedestrian": "Người đi bộ", "person": "Người đi bộ", "airplane": "Máy bay quân sự",
-    "aircraft": "Máy bay quân sự", "boat": "Tàu chiến / tàu thủy", "warship": "Tàu chiến",
+    "pedestrian": "Người đi bộ", "person": "Người đi bộ", "airplane": "Máy bay",
+    "aircraft": "Máy bay", "boat": "Tàu thuyền",
 }
 VIETNAMESE_SUBTYPE_NAMES = {
     "sedan": "Sedan", "suv": "SUV", "crossover": "Crossover", "hatchback": "Hatchback",

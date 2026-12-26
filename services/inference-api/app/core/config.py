@@ -1,11 +1,13 @@
 from pydantic_settings import BaseSettings
-from typing import Optional
+
+
+ROAD_TRAFFIC_COCO_CLASSES = (0, 1, 2, 3, 5, 7)
 
 
 class Settings(BaseSettings):
     # API Settings
     API_V1_STR: str = "/api/v1"
-    PROJECT_NAME: str = "Military Object Detection API"
+    PROJECT_NAME: str = "Traffic VLM Inference API"
     VERSION: str = "1.0.0"
     
     # Model Settings
@@ -13,10 +15,8 @@ class Settings(BaseSettings):
     YOLO_CONFIDENCE: float = 0.5
     YOLO_IOU_THRESHOLD: float = 0.45
     
-    # Detection Classes (COCO dataset)
-    # Hỗ trợ cả giao thông (0: person, 1: bicycle, 2: car, 3: motorcycle, 5: bus, 7: truck)
-    # và mục tiêu quân sự (4: airplane/Aircraft, 8: boat/Warship)
-    TARGET_CLASSES: list = [0, 1, 2, 3, 4, 5, 7, 8]
+    # Standard YOLO defaults to road traffic; generic COCO classes can be configured.
+    TARGET_CLASSES: list = list(ROAD_TRAFFIC_COCO_CLASSES)
     CLASS_NAMES: dict = {
         0: "Pedestrian",
         1: "Bicycle",
@@ -24,8 +24,8 @@ class Settings(BaseSettings):
         3: "Motorcycle",
         4: "Aircraft",
         5: "Bus",
-        7: "Truck/Armored",
-        8: "Warship",
+        7: "Truck",
+        8: "Boat",
     }
     
     # Database Settings (for detection logs)

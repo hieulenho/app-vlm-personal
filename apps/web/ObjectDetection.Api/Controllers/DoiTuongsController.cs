@@ -227,9 +227,8 @@ namespace ObjectDetection.Api.Controllers
             {
                 _logger.LogError(ex, $"Failed to get image {fileName}. Serving placeholder.");
 
-                var placeholderUrl = "https://th.bing.com/th/id/R.c0ad9b74f9938e76872b8df39bad8bc1?rik=KA6XyWb1jAM2ig&riu=http%3a%2f%2fmedia.vietq.vn%2ffiles%2fhe-thong-phong-khong-pantsir-s1-nga-2.jpg&ehk=F8eaRGXCtvi2D3KywNOHyuqQVJF6uCSyKcBbhRQDQ2A%3d&risl=&pid=ImgRaw&r=0";
-                
-                return Redirect(placeholderUrl);
+                // Keep missing objects local and deterministic; never redirect to remote content.
+                return File(Array.Empty<byte>(), "image/png", enableRangeProcessing: false);
             }
         }
 

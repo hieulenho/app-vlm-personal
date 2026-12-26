@@ -31,9 +31,9 @@ def _standard_detector(model_name: str, use_gpu: bool, use_tensorrt: bool) -> An
     if detector is not None:
         return detector
     from app.core.config import settings
-    from app.models.object_detector import MilitaryObjectDetector
+    from app.models.object_detector import YoloObjectDetector
 
-    detector = MilitaryObjectDetector(
+    detector = YoloObjectDetector(
         model_path=f"{model_name}.pt",
         confidence=settings.YOLO_CONFIDENCE,
         target_classes=settings.TARGET_CLASSES,

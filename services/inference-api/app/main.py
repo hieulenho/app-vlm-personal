@@ -8,7 +8,7 @@ from .middleware import ApiKeyMiddleware, CorrelationMiddleware
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="Military Aircraft & Warship Detection API using YOLOv8m (Optimized for Demo)",
+    description="Road traffic detection, tracking, and visual recognition with YOLO and VLM models.",
     docs_url="/docs",
     redoc_url="/redoc"
 )
@@ -36,7 +36,7 @@ app.include_router(review_routes.router, prefix=settings.API_V1_STR)
 async def root():
     """Root endpoint"""
     return {
-        "message": "Military Aircraft & Warship Detection API (YOLOv8x)",
+        "message": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "docs": "/docs",
         "health": f"{settings.API_V1_STR}/health"

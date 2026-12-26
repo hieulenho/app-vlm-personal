@@ -163,7 +163,7 @@ def process_and_annotate_video(input_path: str, output_path: str, detector, skip
     Args:
         input_path: Path to input video
         output_path: Path to save annotated video
-        detector: MilitaryObjectDetector instance
+        detector: YOLO object detector instance
         skip_frames: Process every Nth frame (to speed up processing). Intermediate frames retain previous bounding boxes.
         
     Returns:

@@ -184,7 +184,7 @@
             const scaleY = canvasH / srcH;
 
             detections.forEach(det => {
-                const bbox = det.bbox;
+                const bbox = det.bbox || det.bbox_xyxy;
                 if (!bbox || bbox.length < 4) return;
                 const x = bbox[0] * scaleX;
                 const y = bbox[1] * scaleY;

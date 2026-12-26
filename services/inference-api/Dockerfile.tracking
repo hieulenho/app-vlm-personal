@@ -2,9 +2,17 @@
 ARG BASE_IMAGE=hieulenho/app-vlm-split-base:latest
 FROM ${BASE_IMAGE}
 
+RUN python -m pip install --no-cache-dir "uvicorn[standard]>=0.24.0" "fastapi>=0.110" "pydantic>=2.0" "pydantic-settings>=2.0"
+
+WORKDIR /app
+ENV PYTHONPATH=/app:/opt/tracking/src
+COPY packages/tracking/src/ /opt/tracking/src/
+COPY packages/tracking/configs/ /opt/tracking/configs/
+
 # Overlay the split tracker runtime so local fixes are not hidden by a stale base image.
-COPY services/inference-api/services/tracker_service.py /app/services/tracker_service.py
-COPY services/inference-api/services/runtime.py /app/services/runtime.py
+COPY services/inference-api/services/ /app/services/
+
+RUN python -c "import services.tracker_service"
 
 EXPOSE 8002
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \

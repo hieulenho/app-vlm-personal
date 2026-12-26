@@ -2,7 +2,7 @@
 using Minio;
 using Minio.DataModel.Args;
 using System;
-using System.Collections.Concurrent;
+using Minio.Exceptions;
 using System.IO;
 using System.Threading.Tasks;
 
@@ -11,13 +11,9 @@ namespace ObjectDetection.Api.Services
     public class MinioService : IMinioService
     {
         private readonly IMinioClient _minioClient;
-        private readonly IConfiguration _configuration;
-        // Cache to store known existing buckets to avoid repeated checks
-        private static readonly ConcurrentDictionary<string, bool> _bucketCache = new ConcurrentDictionary<string, bool>();
 
         public MinioService(IConfiguration configuration)
         {
-            _configuration = configuration;
             var minioConfig = configuration.GetSection("Minio");
             
             var endpoint = minioConfig["Endpoint"];
@@ -33,112 +29,70 @@ namespace ObjectDetection.Api.Services
                 .Build();
         }
 
+        public async Task CheckConnectionAsync(string bucketName, CancellationToken cancellationToken)
+        {
+            // A missing bucket is normal before the first upload on a fresh volume.
+            await _minioClient.BucketExistsAsync(new BucketExistsArgs().WithBucket(bucketName), cancellationToken);
+        }
+
         public async Task<string?> UploadBase64ImageAsync(string bucketName, string? base64Image)
         {
-            if (string.IsNullOrEmpty(base64Image) || !base64Image.StartsWith("data:image"))
-            {
-                return null;
-            }
+            if (string.IsNullOrEmpty(base64Image)) return null;
 
-            try
-            {
-                // Format: data:image/png;base64,.....
-                var parts = base64Image.Split(',');
-                var header = parts[0];
-                var base64Data = parts[1];
+            var comma = base64Image.IndexOf(',');
+            if (comma < 0) throw new FormatException("Invalid image data URL");
+            var header = base64Image[..comma];
+            if (!header.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)
+                || !header.EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
+                throw new FormatException("Invalid image data URL");
 
-                // Get extension from header
-                var extension = header.Split(';')[0].Split('/')[1];
-                var contentType = header.Split(';')[0].Split(':')[1];
+            var contentType = header[5..^7];
+            var bytes = Convert.FromBase64String(base64Image[(comma + 1)..]);
+            if (bytes.Length == 0) throw new FormatException("Image is empty");
 
-                var bytes = Convert.FromBase64String(base64Data);
-                var fileName = $"{Guid.NewGuid()}.{extension}";
-
-                using (var stream = new MemoryStream(bytes))
-                {
-                    return await UploadFileAsync(bucketName, fileName, stream, contentType);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Image Processing Error: {ex.Message}");
-                return null;
-            }
+            using var stream = new MemoryStream(bytes);
+            return await UploadFileAsync(bucketName, NewFileName(contentType), stream, contentType);
         }
 
         public async Task<string> UploadFileAsync(string bucketName, string fileName, Stream stream, string contentType)
         {
-            try
+            if (!await _minioClient.BucketExistsAsync(new BucketExistsArgs().WithBucket(bucketName)))
             {
-                if (!_bucketCache.ContainsKey(bucketName))
+                try
                 {
-                    bool found = await _minioClient.BucketExistsAsync(new BucketExistsArgs().WithBucket(bucketName));
-                    if (!found)
-                    {
-                        await _minioClient.MakeBucketAsync(new MakeBucketArgs().WithBucket(bucketName));
-                    }
-                    
-                    // Enforce Public Policy even if bucket existed (fixes cases where policy was missing)
-                    // This runs only once per app restart per bucket.
-                    var policyJson = $@"{{
-                        ""Version"": ""2012-10-17"",
-                        ""Statement"": [
-                            {{
-                                ""Effect"": ""Allow"",
-                                ""Principal"": {{
-                                    ""AWS"": [
-                                        ""*""
-                                    ]
-                                }},
-                                ""Action"": [
-                                    ""s3:GetObject""
-                                ],
-                                ""Resource"": [
-                                    ""arn:aws:s3:::{bucketName}/*""
-                                ]
-                            }}
-                        ]
-                    }}";
-                    
-                    try 
-                    {
-                         await _minioClient.SetPolicyAsync(new SetPolicyArgs().WithBucket(bucketName).WithPolicy(policyJson));
-                    }
-                    catch (Exception policyEx)
-                    {
-                        // Log but continue if policy setting fails (e.g. insufficient permissions), 
-                        // though this might mean images remain private.
-                         Console.WriteLine($"Warning: Failed to set policy for bucket {bucketName}: {policyEx.Message}");
-                    }
-                    
-                    _bucketCache.TryAdd(bucketName, true);
+                    await _minioClient.MakeBucketAsync(new MakeBucketArgs().WithBucket(bucketName));
                 }
-
-                // Ensure stream is at the beginning
-                if (stream.CanSeek && stream.Position != 0)
+                catch (MinioException)
                 {
-                    stream.Position = 0;
+                    // Two uploads can race to initialize the first bucket.
+                    if (!await _minioClient.BucketExistsAsync(new BucketExistsArgs().WithBucket(bucketName))) throw;
                 }
-
-                var putObjectArgs = new PutObjectArgs()
-                    .WithBucket(bucketName)
-                    .WithObject(fileName)
-                    .WithStreamData(stream)
-                    .WithObjectSize(stream.Length)
-                    .WithContentType(contentType);
-
-                await _minioClient.PutObjectAsync(putObjectArgs);
-
-                // Construct Return URL using Configuration
-                // Modified per user request: Return relative path /{bucketName}/{fileName}
-                // This makes the database independent of the Minio Server IP/Domain changes.
-                return $"/{bucketName}/{fileName}";
             }
-            catch (Exception ex)
+
+            var args = new PutObjectArgs()
+                .WithBucket(bucketName)
+                .WithObject(fileName)
+                .WithStreamData(stream)
+                .WithObjectSize(stream.Length)
+                .WithContentType(contentType);
+            await _minioClient.PutObjectAsync(args);
+
+            // Keep only the bucket/object key in MySQL. The HTTP host is not durable.
+            return $"/{bucketName}/{fileName}";
+        }
+
+        private static string NewFileName(string contentType)
+        {
+            var extension = contentType.ToLowerInvariant() switch
             {
-                Console.WriteLine($"Minio Upload Error: {ex.Message}");
-                throw;
-            }
+                "image/jpeg" => ".jpg",
+                "image/png" => ".png",
+                "image/gif" => ".gif",
+                "image/webp" => ".webp",
+                "image/bmp" => ".bmp",
+                _ => ""
+            };
+            return $"{Guid.NewGuid()}{extension}";
         }
 
         public async Task<(Stream Stream, string ContentType)> GetFileStreamAsync(string bucketName, string fileName)
@@ -176,37 +130,20 @@ namespace ObjectDetection.Api.Services
                 
                 return (memoryStream, contentType);
             }
-            catch (Exception ex)
+            catch
             {
-                 Console.WriteLine($"MinIO Get File Error: {ex.Message}");
-                 throw;
+                memoryStream.Dispose();
+                throw;
             }
         }
+
         public async Task<string?> UploadImageAsync(string bucketName, IFormFile? file)
         {
-            if (file == null || file.Length == 0)
-            {
-                return null;
-            }
+            if (file == null) return null;
+            if (file.Length == 0) throw new FormatException("Image is empty");
 
-            try
-            {
-                var extension = Path.GetExtension(file.FileName).TrimStart('.');
-                if (string.IsNullOrEmpty(extension)) extension = "png"; // fallback
-
-                var fileName = $"{Guid.NewGuid()}.{extension}";
-                var contentType = file.ContentType;
-
-                using (var stream = file.OpenReadStream())
-                {
-                    return await UploadFileAsync(bucketName, fileName, stream, contentType);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Image Processing Error: {ex.Message}");
-                return null;
-            }
+            using var stream = file.OpenReadStream();
+            return await UploadFileAsync(bucketName, NewFileName(file.ContentType), stream, file.ContentType);
         }
     }
 }

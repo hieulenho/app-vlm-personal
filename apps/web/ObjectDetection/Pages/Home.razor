@@ -8,188 +8,145 @@
 @inject IJSRuntime JSRuntime
 @inject IConfiguration Configuration
 @inject IDoiTuongService DoiTuongService
-<PageTitle>Traffic VLM Personal</PageTitle>
-    <div class="personal-telemetry" role="status">
-        <span>LIVE / LATEST FRAME</span>
-        <span>Tracks: @currentDetectedObjects.Count</span>
-        @if (latestTiming.HasValue) { <span>RTT: @latestTiming.Value ms</span> }
-        @if (!string.IsNullOrWhiteSpace(workerStatus)) { <span>Qwen: @workerStatus</span> }
-    </div>
-<div class="phanmem-start-i-tng-hi">
-    <div class="setting-parent">
-        <div class="custom-nav-item" @onclick="() => settingsDialog.Show()">
-            @* <img class="icon-settingtwotone" alt="" src="/images/icons/SettingTwoTone.svg"> *@
-            <i class="bi bi-gear fs-5"></i>
-            <div class="thit-lp">Thiết lập</div>
-        </div>
-        <div class="custom-nav-item" @onclick="GoToPage">
-            @* <img class="icon-settingtwotone" alt="" src="/images/icons/TagsFilled.svg"> *@
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style="width: 1.25rem; height: 1.25rem;" fill="currentColor">
-                <g>
-                    <path d="M238.6,415l216.2-216.2c1-1,1.4-2.3,1.3-3.6L441.5,22.9c-0.4-4.5-3.9-7.9-8.3-8.3L260.9,0c-1.3-0.1-2.7,0.3-3.6,1.3
-                                L41.1,217.5c-1.8,1.8-1.8,4.7,0,6.5l191,191C233.9,416.8,236.8,416.8,238.6,415z M308.7,110.1c10.7-10.7,28.1-10.7,38.8,0
-                                c10.7,10.7,10.7,28.1,0,38.8c-10.7,10.7-28.1,10.7-38.8,0C298,138.2,298,120.9,308.7,110.1z M470.9,271.8l-22.6-22.6
-                                c-1.8-1.8-4.7-1.8-6.5,0L234.9,455.7L99.1,320.3c-1.8-1.8-4.7-1.8-6.5,0L70,342.9c-1.8,1.8-1.8,4.7,0,6.5l139,138.8l22.6,22.6
-                                c1.8,1.8,4.7,1.8,6.5,0l232.8-232.4C472.7,276.5,472.7,273.6,470.9,271.8z" />
-                </g>
-            </svg>
-            <div class="thit-lp">Danh sách đối tượng</div>
-        </div>
-        <div class="h-thng-th-container">
-            <span>
-                <p class="h-thng-th">HỆ THỐNG THỬ NGHIỆM </p>
-                <p class="nhn-dng-i">NHẬN DẠNG ĐỐI TƯỢNG</p>
-            </span>
-        </div>
-    </div>
-    <div class="tabs-basic-wrapper">
-        <div class="tabs-basic">
-            <div class="tabs-content">
-                <div class="frame-parent">
-                    <div class="video-player-wrapper">
-                        <div class="video-player">
-                            <div class="video-container">
-                                @if (isCameraMode || !string.IsNullOrEmpty(videoUrl))
-                                {
-                                    <div style="position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background-color: #000;">
-                                        <video @ref="videoElementRef"
-                                            id="mainVideoPlayer"
-                                            autoplay="@isCameraMode"
-                                            playsinline
-                                            muted="@isCameraMode"
-                                            src="@(isCameraMode ? "" : videoUrl)"
-                                            @ontimeupdate="OnTimeUpdate"
-                                            @onloadedmetadata="OnVideoLoaded"
-                                            style="max-width: 100%; max-height: 100%;">
-                                            Trình duyệt của bạn không hỗ trợ thẻ video.
-                                        </video>
-                                        <canvas id="detectionOverlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10;"></canvas>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="play" style="display: flex; align-items: center; justify-content: center; height: 100%; color: #6c757d;">
-                                        <span>Chưa có nguồn dữ liệu. Vui lòng chọn từ Thiết lập.</span>
-                                    </div>
-                                }
-                            </div>
-                            <div class="slider-icon">
-                                <div class="controlvideo">
-                                    <!-- Icon reset về đầu video -->
-                                    <img class="stop-circle-icon video-control-btn"
-                                         alt="Stop" title="Dừng; Capture phát lại bắt đầu phiên mới"
-                                         src="/images/icons/stop-circle.svg"
-                                         @onclick="ResetVideo"
-                                         style="cursor: pointer;">
-                                    <!-- Icon pause/play -->
-                                    @if (isPlaying)
-                                    {
-                                        <img class="stop-circle-icon video-control-btn"
-                                             alt="Pause"
-                                             src="/images/icons/pause-circle.svg"
-                                             @onclick="TogglePlayPause"
-                                             style="cursor: pointer;">
-                                    }
-                                    else
-                                    {
-                                        <svg class="stop-circle-icon video-control-btn"
-                                             @onclick="TogglePlayPause"
-                                             style="cursor: pointer;"
-                                             viewBox="0 0 24 24"
-                                             fill="none"
-                                             stroke="#1775C2"
-                                             stroke-width="2">
-                                            <circle cx="12" cy="12" r="10" stroke="#1775C2" fill="none"/>
-                                            <polygon points="10,8 16,12 10,16" fill="#1775C2"/>
-                                        </svg>
-                                    }
-                                </div>
-                                <!-- Progress bar slider -->
-                                <div class="slider-basic" style="flex: 1; position: relative;">
-                                    <input type="range"
-                                           class="video-progress-slider"
-                                           disabled="@isCameraMode"
-                                           min="0"
-                                           max="100"
-                                           step="0.01"
-                                           value="@progressPercent"
-                                           @onchange="OnProgressChange"
-                                           @oninput="OnProgressInput"
-                                           style="width: 100%; cursor: pointer;" />
-                                </div>
-                                <div>
-                                    <button class="btn btn-sm d-flex align-items-center justify-content-center gap-2 px-3 fw-bold"
-                                        style="@(isLabelHidden ? "background-color: #1775C2; color: white; border: 1px solid #1775C2;" : "border: 1px solid #1775C2; color: #dc3545; background-color: transparent;") border-radius: 6px; width: 8rem;"
-                                            @onclick="ToggleLabel">
-                                        <i class="bi @(isLabelHidden ? "bi-eye" : "bi-eye-slash")"></i>
-                                        @(isLabelHidden ? "Hiện Nhãn" : "Ẩn Nhãn")
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="frame-group">
-                        <div class="frame-wrapper">
-                            <div class="fulllist-wrapper">
-                                <div class="fulllist">
-                                    <div class="@GetTabClass(0)" @onclick="() => SetActiveTab(0)">
-                                        DANH SÁCH HIỆN TẠI
-                                    </div>
-                                    <div class="@GetTabClass(1)" @onclick="() => SetActiveTab(1)">
-                                        TẤT CẢ ĐỐI TƯỢNG
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="listnhandang-full-wrapper" role="region" aria-label="Danh sách đối tượng" tabindex="0">
-                            @{
-                                var displayedList = GetDisplayedObjects();
-                            }
-                            @if (displayedList.Any())
-                            {
-                                int index = 1;
-                                @foreach (var item in displayedList)
-                                {
-                                    var fallbackIcon = string.Equals(item.DoiTuong.Nhan, "Aircraft", StringComparison.OrdinalIgnoreCase)
-                                        ? "/images/icons/aircraft.svg"
-                                        : "/images/icons/warship.svg";
-                                    var imgSrc = !string.IsNullOrEmpty(item.ThumbnailBase64)
-                                        ? item.ThumbnailBase64
-                                        : (!string.IsNullOrEmpty(item.DoiTuong.LinkAnhDaiDienMinio)
-                                            ? item.DoiTuong.LinkAnhDaiDienMinio
-                                            : fallbackIcon);
+<PageTitle>Traffic VLM Workspace</PageTitle>
 
-                                    <div @key="item.SaveKey" class="listnhandang-full" style="margin-bottom: 10px; cursor: pointer;" @onclick="() => EditDetection(item)">
-                                        <b class="stt">@(index++)</b>
-                                        <img class="listnhandang-full-child" alt="@item.DoiTuong.Nhan" src="@imgSrc" style="object-fit: cover; border-radius: 4px;">
-                                        <b class="tn-i-tng">@item.DoiTuong.TenDoiTuong</b>
-                                        <b class="nhn">@item.DoiTuong.Nhan</b>
-                                        <span class="semantic-badge @item.StatusCss">@item.StatusText</span>
-                                        <span>@(item.DoiTuong.IdDoiTuong > 0 ? "Đã lưu · Sửa" : "Sửa / Lưu")</span>
-                                    </div>
-                                }
-                            }
-                        </div>
-                        <div class="save-status" role="status"><span style="color:#F59E0B">Chờ / Chưa xác nhận</span> · <span style="color:#3B82F6">Đang xử lý</span> · <span style="color:#22C55E">Đã xác nhận</span><br />Lịch sử phiên — bấm đối tượng để sửa và lưu thủ công.
-                            @if (!string.IsNullOrEmpty(saveError)) { <span class="text-danger">@saveError</span> }
-                        </div>
-                        <div class="crosshair-parent">
-                            <img class="stop-circle-icon" alt="" src="/images/icons/crosshair.svg">
-                            <b class="s-lng">Số lượng: </b>
-                            <b class="b">@GetDisplayedObjects().Count.ToString("00")</b>
-                            <b class="n-nhn">đối tượng</b>
-                        </div>
-                    </div>
-                </div>
-            </div>
+<div class="traffic-workspace">
+    <header class="workspace-header">
+        <div class="workspace-brand">
+            <span class="brand-icon" aria-hidden="true"><i class="bi bi-signpost-split"></i></span>
+            <div><p class="eyebrow">TRUNG TÂM GIÁM SÁT GIAO THÔNG</p><h1>Traffic VLM <span>Workspace</span></h1></div>
         </div>
+        <div class="header-actions">
+            <button type="button" class="workspace-button" @onclick="GoToPage"><i class="bi bi-archive" aria-hidden="true"></i> Đối tượng đã lưu</button>
+            <button type="button" class="workspace-button primary-button" @onclick="OpenSettings"><i class="bi bi-sliders" aria-hidden="true"></i> Thiết lập</button>
+        </div>
+    </header>
+
+    <section class="workspace-intro" aria-labelledby="workspace-title">
+        <div>
+            <p class="eyebrow">KHÔNG GIAN LÀM VIỆC / PHÂN TÍCH VIDEO</p>
+            <h2 id="workspace-title">Giám sát giao thông</h2>
+            <p>Theo dõi phương tiện và người đi bộ, kiểm tra nhãn VLM và lưu đối tượng cần xem lại.</p>
+        </div>
+        <div class="source-state @(HasSource && isPlaying ? "is-running" : "")" role="status">
+            <i class="bi @(HasSource && isPlaying ? "bi-broadcast-pin" : "bi-circle")" aria-hidden="true"></i> @SourceStatus
+        </div>
+    </section>
+
+    <dl class="telemetry" aria-label="Thông số phiên hiện tại">
+        <div class="metric"><dt><i class="bi bi-bounding-box" aria-hidden="true"></i> Đang hiển thị</dt><dd>@currentDetectedObjects.Count <small>đối tượng</small></dd></div>
+        <div class="metric"><dt><i class="bi bi-clock-history" aria-hidden="true"></i> Thời gian suy luận</dt><dd>@(latestTiming?.ToString("0") ?? "—") @if (latestTiming.HasValue) { <small>ms</small> }</dd></div>
+        <div class="metric metric-worker"><dt><i class="bi bi-cpu" aria-hidden="true"></i> Bộ xử lý VLM</dt><dd>@WorkerStatusText</dd></div>
+    </dl>
+
+    <div class="monitor-grid">
+        <section class="workspace-card player-card" aria-labelledby="player-title">
+            <header class="card-heading">
+                <div><p class="eyebrow">01 / NGUỒN HÌNH</p><h3 id="player-title">Khung giám sát</h3></div>
+                <span class="source-type"><i class="bi bi-display" aria-hidden="true"></i> @SourceType</span>
+            </header>
+            <div class="video-stage">
+                @if (HasSource)
+                {
+                    @* Browser sources size the overlay to the video element; capture cards use the entire stage. *@
+                    <video id="mainVideoPlayer" autoplay="@isCameraMode" playsinline muted="@isCameraMode"
+                           src="@(isCameraMode ? null : videoUrl)" @ontimeupdate="OnTimeUpdate" @onloadedmetadata="OnVideoLoaded">
+                        Trình duyệt của bạn không hỗ trợ phát video.
+                    </video>
+                    <canvas id="detectionOverlay" aria-hidden="true"></canvas>
+                }
+                @if (!HasSource || captureStopped)
+                {
+                    <div class="stage-empty">
+                        <span class="stage-icon" aria-hidden="true"><i class="bi bi-display"></i></span>
+                        <h4>@(HasSource ? "Nguồn hình đã dừng" : "Chưa có nguồn hình")</h4>
+                        <p>@(HasSource ? "Phát lại để bắt đầu phiên mới hoặc chọn nguồn khác." : "Chọn video, webcam, chia sẻ màn hình hoặc thiết bị Capture trong Thiết lập.")</p>
+                        <button type="button" class="workspace-button primary-button" @onclick="OpenSettings"><i class="bi bi-plus-lg" aria-hidden="true"></i> Chọn nguồn hình</button>
+                    </div>
+                }
+            </div>
+            <div class="player-toolbar" role="group" aria-label="Điều khiển nguồn hình">
+                <div class="playback-buttons">
+                    <button type="button" class="workspace-button icon-button" disabled="@(!HasSource || captureStopped)"
+                            aria-label="@(isCameraMode ? "Dừng nguồn hình" : "Về đầu video")" title="@(isCameraMode ? "Dừng nguồn hình" : "Về đầu video")" @onclick="ResetVideo"><i class="bi bi-stop-fill" aria-hidden="true"></i></button>
+                    <button type="button" class="workspace-button icon-button" disabled="@(!HasSource)"
+                            aria-label="@(isPlaying ? "Tạm dừng" : "Phát")" title="@(isPlaying ? "Tạm dừng" : "Phát")" @onclick="TogglePlayPause"><i class="bi @(isPlaying ? "bi-pause-fill" : "bi-play-fill")" aria-hidden="true"></i></button>
+                </div>
+                @if (isCameraMode)
+                {
+                    <span class="playback-readout"><i class="bi bi-broadcast" aria-hidden="true"></i> Nguồn trực tiếp</span>
+                }
+                else
+                {
+                    <div class="video-timeline">
+                        <input type="range" class="video-progress-slider" aria-label="Vị trí phát video" disabled="@(!HasSource)"
+                               min="0" max="100" step="0.01" value="@progressPercent" @onchange="OnProgressChange" @oninput="OnProgressInput" />
+                        <span class="playback-readout">@FormatTime(currentTime) / @FormatTime(HasSource ? videoDuration : 0)</span>
+                    </div>
+                }
+                <button type="button" class="workspace-button label-button" aria-pressed="@(!isLabelHidden ? "true" : "false")" @onclick="ToggleLabel"><i class="bi @(isLabelHidden ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i> Nhãn VLM</button>
+            </div>
+        </section>
+
+        <section class="workspace-card tracks-card" aria-labelledby="tracks-title">
+            <header class="card-heading">
+                <div><p class="eyebrow">02 / THEO DÕI &amp; XÁC NHẬN</p><h3 id="tracks-title">Đối tượng theo dõi</h3></div>
+                <span class="track-count" aria-label="@($"{DisplayedObjects.Count} đối tượng trong danh sách")">@DisplayedObjects.Count</span>
+            </header>
+            <div class="track-filters" role="group" aria-label="Lọc đối tượng theo dõi">
+                <button type="button" aria-pressed="@(activeTab == 0 ? "true" : "false")" @onclick="() => SetActiveTab(0)">Đang hiển thị</button>
+                <button type="button" aria-pressed="@(activeTab == 1 ? "true" : "false")" @onclick="() => SetActiveTab(1)">Lịch sử phiên</button>
+            </div>
+            <div class="track-scroll" role="region" aria-label="Danh sách đối tượng theo dõi" tabindex="0">
+                @if (DisplayedObjects.Count > 0)
+                {
+                    <ul class="track-list">
+                        @foreach (var item in DisplayedObjects)
+                        {
+                            var imgSrc = !string.IsNullOrEmpty(item.ThumbnailBase64) ? item.ThumbnailBase64 : item.DoiTuong.LinkAnhDaiDienMinio;
+                            <li @key="item.SaveKey">
+                                <button type="button" class="track-item" @onclick="() => EditDetection(item)">
+                                    <span class="track-image" aria-hidden="true">
+                                        @if (!string.IsNullOrEmpty(imgSrc)) { <img alt="" src="@imgSrc" loading="lazy" /> }
+                                        else { <i class="bi bi-image"></i> }
+                                    </span>
+                                    <span class="track-text">
+                                        <strong>@item.DoiTuong.TenDoiTuong</strong>
+                                        <span>@item.DoiTuong.Nhan</span>
+                                        <span class="track-status @item.StatusCss"><i class="bi @item.StatusIcon" aria-hidden="true"></i> @item.StatusText</span>
+                                    </span>
+                                    <span class="track-edit"><i class="bi bi-pencil" aria-hidden="true"></i><span>@(item.DoiTuong.IdDoiTuong > 0 ? "Đã lưu · Sửa" : "Sửa / Lưu")</span></span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="tracks-empty">
+                        <span class="empty-icon" aria-hidden="true"><i class="bi bi-bounding-box-circles"></i></span>
+                        <h4>@(activeTab == 0 ? "Chưa thấy đối tượng" : "Chưa có lịch sử phiên")</h4>
+                        <p>@(activeTab == 0 ? "Đối tượng phát hiện trong khung hình sẽ xuất hiện tại đây." : "Các đối tượng đã xuất hiện trong phiên sẽ được liệt kê ở đây.")</p>
+                    </div>
+                }
+            </div>
+            <footer class="track-footer">
+                <div class="overlay-legend" aria-label="Trạng thái nhãn trên khung hình">
+                    <span class="track-status status-unknown"><i class="bi bi-clock" aria-hidden="true"></i> Chờ / Chưa xác nhận</span>
+                    <span class="track-status status-pending"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Đang xử lý</span>
+                    <span class="track-status status-verified"><i class="bi bi-check-circle" aria-hidden="true"></i> Đã xác nhận</span>
+                </div>
+                <p>Lịch sử phiên không được lưu tự động. Chọn đối tượng để sửa và lưu.</p>
+            </footer>
+        </section>
     </div>
+    @if (!string.IsNullOrEmpty(saveError)) { <p class="workspace-notice" role="alert">@saveError</p> }
 </div>
 
 <DoiTuongDialog @ref="objectEditor" OnSavedObject="OnObjectSaved" />
 @if (showSavedObjects)
 {
-    <div role="dialog" aria-label="Đối tượng đã lưu" style="position:fixed;inset:65px 16px 16px;background:white;z-index:1040;box-shadow:0 0 0 100vmax #0006;">
+    <div class="saved-objects-panel" role="dialog" aria-label="Đối tượng đã lưu">
         <ListObjects OnDismiss="CloseSavedObjects" />
     </div>
 }
@@ -230,6 +187,7 @@
         public double Confidence { get; set; }
         public double Uncertainty { get; set; }
         public string[] EvidenceRefs { get; set; } = Array.Empty<string>();
+        public string StatusIcon => SemanticState switch { "verified" => "bi-check-circle-fill", "candidate" => "bi-eye-fill", "pending" => "bi-hourglass-split", "rejected" => "bi-x-circle-fill", "stale" => "bi-clock-history", "error" => "bi-exclamation-triangle-fill", _ => "bi-question-circle" };
         public string StatusText => SemanticState switch { "verified" => "Đã xác nhận", "candidate" => "Cần duyệt", "pending" => "Đang xử lý", "rejected" => "Từ chối", "stale" => "Cũ", "error" => "Lỗi", _ => "Chưa xác nhận" };
         public string StatusCss => $"status-{SemanticState}";
         public long ThumbnailFrame { get; set; }
@@ -261,6 +219,12 @@
     protected override void OnInitialized() => dotNetRef = DotNetObjectReference.Create(this);
 
     private string saveError = "";
+    private bool HasSource => isCameraMode || !string.IsNullOrWhiteSpace(videoUrl);
+    private string SourceType => isCameraMode ? (captureSelection?.IsScreenCapture == true ? "Chia sẻ màn hình" : captureSelection?.IsDirectCapture == true ? "Capture" : "Webcam") : "Video";
+    private string SourceStatus => !HasSource ? "Chưa kết nối" : captureStopped ? "Đã dừng" : isPlaying ? "Đang phát trực tiếp" : "Đã tạm dừng";
+    private string WorkerStatusText => workerStatus switch { "ready" or "running" => "Đang hoạt động", "error" => "Cần kiểm tra", _ => "Đang chờ" };
+    private List<DetectedItemModel> DisplayedObjects => GetDisplayedObjects();
+    private static string FormatTime(double seconds) => TimeSpan.FromSeconds(Math.Max(0, seconds)).ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
     private readonly HashSet<string> savedItems = new();
     private bool saving;
     private async Task SaveDetection(DetectedItemModel item)
@@ -406,6 +370,7 @@
     private bool isLabelHidden = false;
     private int activeTab = 0;
     private SettingsDialog settingsDialog;
+    private void OpenSettings() => settingsDialog?.Show();
     private string videoUrl = "";
     private bool isCameraMode = false;
     private bool captureStopped;

@@ -1,6 +1,7 @@
-@using System.ComponentModel.DataAnnotations
-@using Microsoft.Extensions.Configuration
-@inject IConfiguration Configuration
+@using Blazored.LocalStorage
+@using Microsoft.Extensions.Logging
+@inject ISyncLocalStorageService LocalStorage
+@inject ILogger<SettingsDialog> Logger
 @inject IJSRuntime JSRuntime
 
 @if (ShowDialog)
@@ -17,6 +18,7 @@
                             <div class="col-sm-9">
                                 <select class="form-select bg-white border-0 shadow-sm" @onchange="OnSourceChange" value="@selectedSource">
                                     <option value="1">Dữ liệu từ Video</option>
+                                    <option value="2">Camera / OBS</option>
                                     <option value="3">Capture Màn hình trực tiếp (HDMI / USB Capture)</option>
                                     <option value="4">Màn hình mở rộng (máy phát triển)</option>
                                 </select>
@@ -26,32 +28,7 @@
 
                     <!-- Main Content (Gray Bg) -->
                     <div class="px-4 py-4 bg-content-gray flex-grow-1 overflow-auto">
-                        @if (selectedSource == "0") // UAV
-                        {
-                            <div class="row mb-3 align-items-center">
-                                <label class="col-sm-3 col-form-label">Link truy cập:</label>
-                                <div class="col-sm-9">
-                                    <input type="text" class="form-control" @bind="uavLink" />
-                                </div>
-                            </div>
-                            <div class="row mb-3 align-items-center">
-                                <label class="col-sm-3 col-form-label">Độ phân giải:</label>
-                                <div class="col-sm-9">
-                                    <select class="form-select" @bind="uavResolution">
-                                        <option value="1080p">1080p</option>
-                                        <option value="720p">720p</option>
-                                        <option value="480p">480p</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="row mb-3 align-items-center">
-                                <label class="col-sm-3 col-form-label">Tốc độ truyền:</label>
-                                <div class="col-sm-9">
-                                    <input type="text" class="form-control" value="1Mbps" disabled />
-                                </div>
-                            </div>
-                        }
-                        else if (selectedSource == "2") // Camera / OBS
+                        @if (selectedSource == "2") // Camera / OBS
                         {
                             <div class="row mb-3 align-items-center">
                                 <label class="col-sm-3 col-form-label fw-bold">Thiết bị:</label>
@@ -66,7 +43,6 @@
                                         <option value="vlm_qwen2b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-2B (FP16, Khuyến nghị)</option>
                                         <option value="vlm_qwen4b">VLM Realtime — YOLO26 + TrackTrack + Qwen3-VL-4B (8-bit, Chính xác cao)</option>
                                     </select>
-                                    <small class="text-danger fw-bold d-block mt-1"><i class="bi bi-info-circle"></i> Chế độ VLM Realtime tự động theo vết (TrackTrack) và gán nhãn sâu (chủng loại + màu sắc) từ Qwen-VL.</small>
                                 </div>
                             </div>
                             <div class="row mb-3 align-items-center">
@@ -74,13 +50,6 @@
                                 <div class="col-sm-9 d-flex align-items-center gap-2">
                                     <input type="checkbox" @bind="useGpu" />
                                     <span class="text-muted">Bật nếu máy có GPU NVIDIA và driver/CUDA tương thích.</span>
-                                </div>
-                            </div>
-                            <div class="row mb-3 align-items-center">
-                                <label class="col-sm-3 col-form-label fw-bold">TensorRT:</label>
-                                <div class="col-sm-9 d-flex align-items-center gap-2">
-                                    <input type="checkbox" @bind="useTensorRt" disabled="@(!useGpu)" />
-                                    <span class="text-muted">Tăng tốc khi dùng GPU (nếu môi trường hỗ trợ). Tự fallback khi lỗi.</span>
                                 </div>
                             </div>
                         }
@@ -189,6 +158,11 @@
                             </div>
                         }
 
+                        @if (storageWarning)
+                        {
+                            <div class="alert alert-warning" role="alert">Trình duyệt không thể lưu cài đặt. Thay đổi chỉ được áp dụng cho lần này.</div>
+                        }
+
                         <!-- Spacer to mimic the empty space at bottom of modal body in image -->
                         <div style="min-height: 15rem;"></div>
                     </div>
@@ -215,13 +189,12 @@
 }
 
 @code {
-    public bool ShowDialog { get; set; } = false;
-    private string selectedSource = "1"; // 0: UAV, 1: Video, 2: Camera, 3: Direct HDMI/USB Capture
-    private bool isProcessing = false;
+    private const string PreferencesKey = "vlm.operator-settings.v1";
+    private bool storageWarning;
 
-    // UAV Data
-    private string uavLink = "192.168.1.112:8080";
-    private string uavResolution = "1080p";
+    public bool ShowDialog { get; set; } = false;
+    private string selectedSource = "1"; // 1: Video, 3: Direct HDMI/USB Capture, 4: Screen capture
+    private bool isProcessing = false;
 
     // Direct Capture Data
     private string captureDevice = "0";
@@ -240,9 +213,67 @@
     [Parameter]
     public EventCallback<VideoSelectionArgs> OnVideoSelected { get; set; }
 
-    // Event để kết nối camera khi chọn UAV/Camera/DirectCapture
+    // Event để kết nối camera hoặc màn hình capture
     [Parameter]
     public EventCallback<CameraSelectionArgs> OnCameraSelected { get; set; }
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            var preferences = LocalStorage.GetItem<OperatorPreferences>(PreferencesKey);
+            if (preferences is null) return;
+
+            if (preferences.Source is "1" or "2" or "3" or "4")
+            {
+                selectedSource = preferences.Source;
+            }
+            else if (preferences.Source == "0")
+            {
+                // Source 0 was removed; migrate the legacy preference to Video.
+                selectedSource = "1";
+            }
+            if (preferences.Model is "vlm_qwen2b" or "vlm_qwen4b") selectedModel = preferences.Model;
+            useGpu = preferences.UseGpu;
+            useTensorRt = preferences.UseTensorRt;
+            captureDevice = string.IsNullOrWhiteSpace(preferences.CaptureDevice) ? captureDevice : preferences.CaptureDevice;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Unable to read operator preferences from browser storage");
+        }
+    }
+
+    private void SavePreferences()
+    {
+        try
+        {
+            LocalStorage.SetItem(PreferencesKey, new OperatorPreferences
+            {
+                Source = selectedSource,
+                Model = selectedModel,
+                UseGpu = useGpu,
+                UseTensorRt = useTensorRt,
+                CaptureDevice = captureDevice
+            });
+            storageWarning = false;
+        }
+        catch (Exception ex)
+        {
+            storageWarning = true;
+            Logger.LogWarning(ex, "Unable to write operator preferences to browser storage");
+        }
+    }
+
+    private sealed class OperatorPreferences
+    {
+        public OperatorPreferences() { }
+        public string? Source { get; set; }
+        public string? Model { get; set; }
+        public bool UseGpu { get; set; } = true;
+        public bool UseTensorRt { get; set; }
+        public string? CaptureDevice { get; set; }
+    }
 
     public void Show()
     {
@@ -259,6 +290,8 @@
 
     private async Task SaveAndClose()
     {
+        // Preferences are independent of the selected file and of browser media permissions.
+        SavePreferences();
         var effectiveUseTensorRt = useGpu && useTensorRt;
 
         if (selectedSource == "1" && !string.IsNullOrEmpty(videoFileName))
@@ -281,6 +314,11 @@
             }
             StateHasChanged();
         }
+        else if (selectedSource == "1")
+        {
+            // Allow saving model and acceleration settings without selecting a local video.
+            if (!storageWarning) Close();
+        }
         else if (selectedSource == "3" || selectedSource == "4")
         {
             await OnCameraSelected.InvokeAsync(new CameraSelectionArgs
@@ -295,7 +333,7 @@
             ShowDialog = false;
             StateHasChanged();
         }
-        else if (selectedSource == "0" || selectedSource == "2")
+        else if (selectedSource == "2")
         {
             // Browser Camera / OBS / Capture Card mode
             await OnCameraSelected.InvokeAsync(new CameraSelectionArgs
@@ -313,7 +351,9 @@
 
     private void OnSourceChange(ChangeEventArgs e)
     {
-        selectedSource = e.Value?.ToString() ?? "0";
+        selectedSource = e.Value?.ToString() is "1" or "2" or "3" or "4"
+            ? e.Value!.ToString()!
+            : "1";
     }
 
     private async Task TriggerFilePicker()

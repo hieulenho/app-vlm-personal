@@ -1,33 +1,35 @@
 import cv2
 import numpy as np
 from ultralytics import YOLO
-from typing import List, Tuple, Optional
+from typing import List, Sequence, Tuple
 import os
 import torch
 import importlib.util
 
+from ..core.config import ROAD_TRAFFIC_COCO_CLASSES, settings
 
-class MilitaryObjectDetector:
+
+class YoloObjectDetector:
     def __init__(
         self,
         model_path: str = "yolov8m.pt",
         confidence: float = 0.5,
-        target_classes: List[int] = [4, 8],
+        target_classes: Sequence[int] | None = ROAD_TRAFFIC_COCO_CLASSES,
         prefer_gpu: bool = False,
         use_tensorrt: bool = False,
         trt_fp16: bool = True,
     ):
         """
-        Initialize Military Object Detector with YOLOv8
+        Initialize the YOLOv8 object detector
         
         Args:
             model_path: Path to YOLO model weights
             confidence: Confidence threshold for detection
-            target_classes: List of COCO class IDs to detect (4=airplane, 8=boat)
+            target_classes: COCO class IDs to detect; an empty sequence or None allows all classes
         """
         self.confidence = confidence
         self.target_classes = target_classes
-        self.class_names = {4: "Aircraft", 8: "Warship"}
+        self.class_names = settings.CLASS_NAMES
         self.prefer_gpu = prefer_gpu
         self.use_tensorrt = use_tensorrt
         self.trt_fp16 = trt_fp16
@@ -162,7 +164,7 @@ class MilitaryObjectDetector:
     
     def detect_objects(self, image: np.ndarray) -> List[dict]:
         """
-        Detect aircraft and warships in an image
+        Detect objects in an image
         
         Args:
             image: Input image as numpy array (BGR format)
@@ -232,8 +234,8 @@ class MilitaryObjectDetector:
         
         # Define colors for different classes
         colors = {
-            4: (0, 255, 255),    # Yellow for Aircraft
-            8: (255, 0, 255)     # Magenta for Warship
+            4: (0, 255, 255),    # Yellow for aircraft
+            8: (255, 0, 255)     # Magenta for boats
         }
         
         for detection in detections:
